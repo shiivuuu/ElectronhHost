@@ -28,7 +28,14 @@ export function VideoStage({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number; moved: boolean }>({
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  }>({
     active: false,
     startX: 0,
     startY: 0,
@@ -37,7 +44,10 @@ export function VideoStage({
     moved: false,
   });
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
+  const isFullscreen = nativeFullscreen || pseudoFullscreen;
+
   const [controlsVisible, setControlsVisible] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -79,8 +89,8 @@ export function VideoStage({
   useEffect(() => {
     const onFsChange = () => {
       const fs = Boolean(document.fullscreenElement);
-      setIsFullscreen(fs);
-      if (!fs) {
+      setNativeFullscreen(fs);
+      if (!fs && !pseudoFullscreen) {
         setZoom(1);
         setPan({ x: 0, y: 0 });
       }
@@ -88,18 +98,34 @@ export function VideoStage({
     };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, [showControls]);
+  }, [pseudoFullscreen, showControls]);
 
   const toggleFullscreen = async () => {
     showControls();
+    if (isFullscreen) {
+      setPseudoFullscreen(false);
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Ignore
+        }
+      }
+      return;
+    }
+
     try {
-      if (!document.fullscreenElement && containerRef.current) {
+      if (containerRef.current && containerRef.current.requestFullscreen) {
         await containerRef.current.requestFullscreen();
-      } else if (document.fullscreenElement) {
-        await document.exitFullscreen();
+        setNativeFullscreen(true);
+      } else {
+        setPseudoFullscreen(true);
       }
     } catch {
-      // Fullscreen may not be supported on all mobile browsers
+      // Fallback to CSS full-viewport fullscreen on browsers that block native API
+      setPseudoFullscreen(true);
     }
   };
 

@@ -73,18 +73,20 @@ export function App() {
 
   return (
     <div className="viewer-shell">
-      <header className="viewer-header">
-        <div className="brand">
-          <BrandLogo size={30} />
-          <span>
-            Electron <span style={{ color: '#f59e0b' }}>host</span>
-          </span>
-        </div>
-        <div className="status-pill">
-          <span className={`dot ${dotClass}`} />
-          <span>{state === 'Idle' ? 'Ready' : state}</span>
-        </div>
-      </header>
+      {!showStage && (
+        <header className="viewer-header">
+          <div className="brand">
+            <BrandLogo size={30} />
+            <span>
+              Electron <span style={{ color: '#f59e0b' }}>host</span>
+            </span>
+          </div>
+          <div className="status-pill">
+            <span className={`dot ${dotClass}`} />
+            <span>{state === 'Idle' ? 'Ready' : state}</span>
+          </div>
+        </header>
+      )}
 
       {showStage ? (
         <VideoStage
