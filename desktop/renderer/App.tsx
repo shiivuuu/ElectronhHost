@@ -104,9 +104,11 @@ export function App() {
         {/* Top Frosted Header */}
         <header className="shell-header">
           <div className="brand-pill">
-            <BrandLogo size={36} />
+            <BrandLogo size={38} />
             <div>
-              <div className="brand-name">Electron host</div>
+              <div className="brand-name">
+                Electron <span style={{ color: '#fb923c' }}>host</span>
+              </div>
               <div className="brand-sub">Offline Screen Sharing</div>
             </div>
           </div>
