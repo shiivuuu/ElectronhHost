@@ -107,6 +107,31 @@ describe('LocalServer + SignalingServer integration', () => {
     // Server must overwrite spoofed viewerId with authenticated viewerId
     expect((forwarded[0] as { viewerId: string }).viewerId).toBe(joined[0].viewerId);
 
+    // Relay viewer -> host renegotiation offer and audio-state
+    ws.send(
+      JSON.stringify({
+        type: 'offer',
+        viewerId: 'spoofed-id',
+        sdp: { type: 'offer', sdp: 'v=0...' },
+      })
+    );
+    ws.send(
+      JSON.stringify({
+        type: 'audio-state',
+        viewerId: 'spoofed-id',
+        systemAudio: 'muted',
+        hostMic: 'active',
+        viewerMicAllowed: true,
+        viewerToViewer: false,
+        viewerMicActive: true,
+      })
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(forwarded).toHaveLength(3);
+    expect(forwarded[1].type).toBe('offer');
+    expect(forwarded[2].type).toBe('audio-state');
+    expect((forwarded[2] as { viewerId: string }).viewerId).toBe(joined[0].viewerId);
+
     ws.close();
     await new Promise((r) => setTimeout(r, 50));
     expect(left).toEqual([joined[0].viewerId]);

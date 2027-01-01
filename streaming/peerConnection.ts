@@ -118,14 +118,30 @@ export class ManagedPeerConnection {
     return this.videoSender;
   }
 
+  attachAudioTrack(track: MediaStreamTrack, stream: MediaStream): RTCRtpSender {
+    return this.pc.addTrack(track, stream);
+  }
+
+  removeSender(sender: RTCRtpSender): void {
+    try {
+      this.pc.removeTrack(sender);
+    } catch {
+      // Ignore if already removed or closed
+    }
+  }
+
   getVideoSender(): RTCRtpSender | null {
     return this.videoSender;
   }
 
-  async createOffer(startBitrateKbps = 3000, minBitrateKbps = 1000): Promise<RTCSessionDescriptionInit> {
+  async createOffer(
+    startBitrateKbps = 3000,
+    minBitrateKbps = 1000,
+    receiveAudio = true
+  ): Promise<RTCSessionDescriptionInit> {
     const offer = await this.pc.createOffer({
       offerToReceiveVideo: false,
-      offerToReceiveAudio: false,
+      offerToReceiveAudio: receiveAudio,
     });
     const tunedSdp = offer.sdp
       ? injectStartBitrateHint(offer.sdp, startBitrateKbps, minBitrateKbps)

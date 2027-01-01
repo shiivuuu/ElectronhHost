@@ -1,7 +1,14 @@
 import { INTERNET_RTC_CONFIG, OFFLINE_RTC_CONFIG } from '@shared/constants';
+import { AudioLevelMonitor, captureMicrophoneStream } from '@streaming/audioController';
 import { ManagedPeerConnection } from '@streaming/peerConnection';
 import { ReconnectManager } from '@streaming/reconnectManager';
-import type { ConnectionState, QualityProfileId, SignalingMessage } from '@shared/types';
+import type {
+  AudioSessionState,
+  AudioSourceStatus,
+  ConnectionState,
+  QualityProfileId,
+  SignalingMessage,
+} from '@shared/types';
 
 function isLocalLanHost(hostname: string): boolean {
   if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.local')) {
@@ -31,6 +38,8 @@ export interface ViewerClientCallbacks {
   onStream: (stream: MediaStream) => void;
   onStats: (stats: ViewerInboundStats) => void;
   onQualityProfile: (profile: QualityProfileId) => void;
+  onAudioState: (audio: AudioSessionState) => void;
+  onMicStatus: (status: AudioSourceStatus, level: number) => void;
   onError: (message: string, fatal?: boolean) => void;
 }
 
@@ -47,6 +56,22 @@ export class ViewerClient {
   private pin = '';
   private qrToken = '';
   private manualDisconnect = false;
+
+  // Audio playback & viewer mic
+  private audioElements = new Map<string, HTMLAudioElement>();
+  private audioState: AudioSessionState = {
+    systemAudio: 'muted',
+    hostMic: 'muted',
+    viewerMicAllowed: true,
+    viewerToViewer: false,
+  };
+  private outputMuted = false;
+  private systemVolume = 1;
+  private voiceVolume = 1;
+  private micStream: MediaStream | null = null;
+  private micSender: RTCRtpSender | null = null;
+  private micStatus: AudioSourceStatus = 'muted';
+  private micMonitor = new AudioLevelMonitor();
 
   constructor(private readonly callbacks: ViewerClientCallbacks) {}
 
@@ -68,6 +93,8 @@ export class ViewerClient {
   disconnect(): void {
     this.manualDisconnect = true;
     this.reconnect.stop();
+    this.stopMic();
+    this.cleanupAudioElements();
     this.cleanupPeer();
     if (this.ws) {
       this.ws.close(1000, 'Viewer disconnected');
@@ -76,7 +103,128 @@ export class ViewerClient {
     this.callbacks.onStateChange('Disconnected');
   }
 
+  setOutputMuted(muted: boolean): void {
+    this.outputMuted = muted;
+    this.applyAudioVolumes();
+  }
+
+  setSystemVolume(vol: number): void {
+    this.systemVolume = Math.min(1, Math.max(0, vol));
+    this.applyAudioVolumes();
+  }
+
+  setVoiceVolume(vol: number): void {
+    this.voiceVolume = Math.min(1, Math.max(0, vol));
+    this.applyAudioVolumes();
+  }
+
+  unlockAudioPlayback(): void {
+    for (const audio of this.audioElements.values()) {
+      void audio.play().catch(() => {});
+    }
+  }
+
+  async toggleMic(): Promise<void> {
+    if (!this.audioState.viewerMicAllowed) {
+      this.callbacks.onError('Host has disabled viewer microphones.', false);
+      return;
+    }
+    if (!this.peer || !this.viewerId) return;
+
+    try {
+      if (!this.micStream || this.micStream.getAudioTracks()[0]?.readyState !== 'live') {
+        const stream = await captureMicrophoneStream();
+        const track = stream.getAudioTracks()[0];
+        if (!track) {
+          this.micStatus = 'unavailable';
+          this.callbacks.onMicStatus('unavailable', 0);
+          return;
+        }
+        this.micStream = stream;
+        this.micSender = this.peer.attachAudioTrack(track, stream);
+        this.micStatus = 'active';
+        this.micMonitor.start(stream, (lvl) => this.callbacks.onMicStatus('active', lvl));
+
+        const offer = await this.peer.createOffer(3000, 1000, true);
+        this.send({ type: 'offer', viewerId: this.viewerId, sdp: offer });
+        this.sendViewerMicState(true);
+        return;
+      }
+
+      const track = this.micStream.getAudioTracks()[0];
+      const nextActive = this.micStatus !== 'active';
+      track.enabled = nextActive;
+      this.micStatus = nextActive ? 'active' : 'muted';
+      if (nextActive) {
+        this.micMonitor.start(this.micStream, (lvl) => this.callbacks.onMicStatus('active', lvl));
+      } else {
+        this.micMonitor.stop();
+        this.callbacks.onMicStatus('muted', 0);
+      }
+      this.sendViewerMicState(nextActive);
+    } catch (err) {
+      this.micStatus = 'unavailable';
+      this.callbacks.onMicStatus('unavailable', 0);
+      this.callbacks.onError(
+        err instanceof Error ? `Microphone error: ${err.message}` : 'Microphone permission denied.',
+        false
+      );
+    }
+  }
+
+  private sendViewerMicState(active: boolean): void {
+    if (!this.viewerId) return;
+    this.send({
+      type: 'audio-state',
+      viewerId: this.viewerId,
+      systemAudio: this.audioState.systemAudio,
+      hostMic: this.audioState.hostMic,
+      viewerMicAllowed: this.audioState.viewerMicAllowed,
+      viewerToViewer: this.audioState.viewerToViewer,
+      viewerMicActive: active,
+    });
+  }
+
+  private applyAudioVolumes(): void {
+    for (const [streamId, audio] of this.audioElements.entries()) {
+      audio.muted = this.outputMuted;
+      if (this.outputMuted) {
+        audio.volume = 0;
+      } else if (this.audioState.systemStreamId && streamId === this.audioState.systemStreamId) {
+        audio.volume = this.systemVolume;
+      } else {
+        audio.volume = this.voiceVolume;
+      }
+      if (!this.outputMuted) {
+        void audio.play().catch(() => {});
+      }
+    }
+  }
+
+  private stopMic(): void {
+    this.micMonitor.stop();
+    if (this.micSender && this.peer) {
+      this.peer.removeSender(this.micSender);
+      this.micSender = null;
+    }
+    if (this.micStream) {
+      this.micStream.getTracks().forEach((t) => t.stop());
+      this.micStream = null;
+    }
+    this.micStatus = 'muted';
+    this.callbacks.onMicStatus('muted', 0);
+  }
+
+  private cleanupAudioElements(): void {
+    for (const audio of this.audioElements.values()) {
+      audio.pause();
+      audio.srcObject = null;
+    }
+    this.audioElements.clear();
+  }
+
   private openSocket(): void {
+    this.cleanupAudioElements();
     this.cleanupPeer();
     if (this.ws) {
       this.ws.onclose = null;
@@ -159,6 +307,10 @@ export class ViewerClient {
         }
         break;
       }
+      case 'answer': {
+        await this.peer?.acceptAnswer(msg.sdp);
+        break;
+      }
       case 'ice-candidate': {
         await this.peer?.addIceCandidate(msg.candidate);
         break;
@@ -167,10 +319,32 @@ export class ViewerClient {
         this.callbacks.onQualityProfile(msg.profile);
         break;
       }
+      case 'audio-state': {
+        this.audioState = {
+          systemAudio: msg.systemAudio,
+          hostMic: msg.hostMic,
+          viewerMicAllowed: msg.viewerMicAllowed,
+          viewerToViewer: msg.viewerToViewer,
+          systemStreamId: msg.systemStreamId,
+          hostMicStreamId: msg.hostMicStreamId,
+        };
+        if (!msg.viewerMicAllowed && this.micStatus === 'active') {
+          const track = this.micStream?.getAudioTracks()[0];
+          if (track) track.enabled = false;
+          this.micMonitor.stop();
+          this.micStatus = 'muted';
+          this.callbacks.onMicStatus('muted', 0);
+        }
+        this.applyAudioVolumes();
+        this.callbacks.onAudioState(this.audioState);
+        break;
+      }
       case 'session-ended':
       case 'viewer-kicked': {
         this.manualDisconnect = true;
         this.reconnect.stop();
+        this.stopMic();
+        this.cleanupAudioElements();
         this.cleanupPeer();
         this.callbacks.onStateChange('Session ended');
         this.callbacks.onError(msg.reason, true);
@@ -236,8 +410,22 @@ export class ViewerClient {
               // Ignore if browser does not support low-latency jitter buffer hints
             }
           }
-          this.callbacks.onStream(stream);
-          this.startStatsLoop();
+
+          if (stream.getVideoTracks().length > 0) {
+            this.callbacks.onStream(stream);
+            this.startStatsLoop();
+          }
+
+          if (stream.getAudioTracks().length > 0) {
+            let audio = this.audioElements.get(stream.id);
+            if (!audio) {
+              audio = new Audio();
+              audio.autoplay = true;
+              this.audioElements.set(stream.id, audio);
+            }
+            audio.srcObject = stream;
+            this.applyAudioVolumes();
+          }
         },
       },
       rtcConfig

@@ -383,6 +383,21 @@ export function App() {
                   viewers={streamer.viewers}
                   qualityProfile={streamer.qualityProfile}
                   autoAdaptive={streamer.autoAdaptive}
+                  systemAudioStatus={streamer.systemAudioStatus}
+                  hostMicStatus={streamer.hostMicStatus}
+                  viewerMicAllowed={streamer.viewerMicAllowed}
+                  viewerToViewer={streamer.viewerToViewer}
+                  systemAudioLevel={streamer.systemAudioLevel}
+                  hostMicLevel={streamer.hostMicLevel}
+                  viewerAudioVolume={streamer.viewerAudioVolume}
+                  viewerAudioMuted={streamer.viewerAudioMuted}
+                  viewerMicActiveMap={streamer.viewerMicActiveMap}
+                  onToggleSystemAudio={() => void streamer.toggleSystemAudio()}
+                  onToggleHostMic={() => void streamer.toggleHostMic()}
+                  onToggleViewerMicAllowed={streamer.toggleViewerMicAllowed}
+                  onToggleViewerToViewer={() => void streamer.toggleViewerToViewer()}
+                  onChangeViewerVolume={streamer.updateViewerAudioVolume}
+                  onToggleViewerAudioMute={streamer.toggleViewerAudioMute}
                   onChangeQuality={(p) => void streamer.changeQualityProfile(p)}
                   onToggleAutoAdaptive={streamer.toggleAutoAdaptive}
                   onKickViewer={(id) => void streamer.kickViewer(id)}

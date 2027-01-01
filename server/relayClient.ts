@@ -121,7 +121,12 @@ export class RelayClient {
       const realId = this.relayToSessionViewer.get(relayViewerId);
       if (!realId) return;
 
-      if (msg.type === 'answer' || msg.type === 'ice-candidate') {
+      if (
+        msg.type === 'offer' ||
+        msg.type === 'answer' ||
+        msg.type === 'ice-candidate' ||
+        msg.type === 'audio-state'
+      ) {
         this.events.onViewerMessage({ ...msg, viewerId: realId });
       }
     }

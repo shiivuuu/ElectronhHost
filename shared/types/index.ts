@@ -79,6 +79,18 @@ export interface ViewerInfo {
   stats: ViewerStreamStats | null;
 }
 
+export type AudioSourceStatus = 'active' | 'muted' | 'unavailable' | 'disconnected';
+
+export interface AudioSessionState {
+  systemAudio: AudioSourceStatus;
+  hostMic: AudioSourceStatus;
+  viewerMicAllowed: boolean;
+  viewerToViewer: boolean;
+  systemStreamId?: string;
+  hostMicStreamId?: string;
+  viewerMicActive?: boolean;
+}
+
 export interface ViewerStreamStats {
   bitrateKbps: number;
   fps: number;
@@ -144,6 +156,17 @@ export type SignalingMessage =
       viewerId: string;
       profile: QualityProfileId;
       stats?: ViewerStreamStats;
+    }
+  | {
+      type: 'audio-state';
+      viewerId: string;
+      systemAudio: AudioSourceStatus;
+      hostMic: AudioSourceStatus;
+      viewerMicAllowed: boolean;
+      viewerToViewer: boolean;
+      systemStreamId?: string;
+      hostMicStreamId?: string;
+      viewerMicActive?: boolean;
     }
   | {
       type: 'session-ended';

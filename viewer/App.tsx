@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { ConnectionState, QualityProfileId } from '@shared/types';
+import type {
+  AudioSessionState,
+  AudioSourceStatus,
+  ConnectionState,
+  QualityProfileId,
+} from '@shared/types';
 import { ViewerClient, type ViewerInboundStats } from './webrtc/viewerClient';
 import { BrandLogo } from './components/BrandLogo';
 import { VideoStage } from './components/VideoStage';
@@ -19,7 +24,18 @@ export function App() {
   const [state, setState] = useState<ConnectionState>('Idle');
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [stats, setStats] = useState<ViewerInboundStats | null>(null);
-  const [qualityProfile, setQualityProfile] = useState<QualityProfileId>('text-clarity');
+  const [qualityProfile, setQualityProfile] = useState<QualityProfileId>('balanced');
+  const [audioState, setAudioState] = useState<AudioSessionState>({
+    systemAudio: 'muted',
+    hostMic: 'muted',
+    viewerMicAllowed: true,
+    viewerToViewer: false,
+  });
+  const [micStatus, setMicStatus] = useState<AudioSourceStatus>('muted');
+  const [micLevel, setMicLevel] = useState(0);
+  const [outputMuted, setOutputMuted] = useState(false);
+  const [systemVolume, setSystemVolume] = useState(1);
+  const [voiceVolume, setVoiceVolume] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const clientRef = useRef<ViewerClient | null>(null);
@@ -33,6 +49,11 @@ export function App() {
       },
       onStats: (s) => setStats(s),
       onQualityProfile: (p) => setQualityProfile(p),
+      onAudioState: (a) => setAudioState(a),
+      onMicStatus: (s, lvl) => {
+        setMicStatus(s);
+        setMicLevel(lvl);
+      },
       onError: (msg, fatal) => {
         setErrorMsg(msg);
         if (fatal && initialQrToken) {
@@ -106,6 +127,27 @@ export function App() {
           state={state}
           stats={stats}
           qualityProfile={qualityProfile}
+          audioState={audioState}
+          micStatus={micStatus}
+          micLevel={micLevel}
+          outputMuted={outputMuted}
+          systemVolume={systemVolume}
+          voiceVolume={voiceVolume}
+          onToggleMic={() => void clientRef.current?.toggleMic()}
+          onToggleOutputMute={() => {
+            const next = !outputMuted;
+            setOutputMuted(next);
+            clientRef.current?.setOutputMuted(next);
+          }}
+          onChangeSystemVolume={(v) => {
+            setSystemVolume(v);
+            clientRef.current?.setSystemVolume(v);
+          }}
+          onChangeVoiceVolume={(v) => {
+            setVoiceVolume(v);
+            clientRef.current?.setVoiceVolume(v);
+          }}
+          onUnlockAudio={() => clientRef.current?.unlockAudioPlayback()}
           notice={errorMsg}
           onRetry={() => clientRef.current?.retryNow()}
           onLeave={handleLeave}

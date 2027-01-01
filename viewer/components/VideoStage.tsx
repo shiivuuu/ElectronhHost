@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Expand, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
-import type { ConnectionState, QualityProfileId } from '@shared/types';
+import {
+  Expand,
+  Maximize2,
+  Mic,
+  MicOff,
+  Minimize2,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import type {
+  AudioSessionState,
+  AudioSourceStatus,
+  ConnectionState,
+  QualityProfileId,
+} from '@shared/types';
 import { QUALITY_PROFILES } from '@shared/constants';
 import type { ViewerInboundStats } from '../webrtc/viewerClient';
 
@@ -9,6 +26,17 @@ interface VideoStageProps {
   state: ConnectionState;
   stats: ViewerInboundStats | null;
   qualityProfile: QualityProfileId;
+  audioState: AudioSessionState;
+  micStatus: AudioSourceStatus;
+  micLevel: number;
+  outputMuted: boolean;
+  systemVolume: number;
+  voiceVolume: number;
+  onToggleMic: () => void;
+  onToggleOutputMute: () => void;
+  onChangeSystemVolume: (vol: number) => void;
+  onChangeVoiceVolume: (vol: number) => void;
+  onUnlockAudio: () => void;
   notice: string | null;
   onRetry: () => void;
   onLeave: () => void;
@@ -29,6 +57,17 @@ export function VideoStage({
   state,
   stats,
   qualityProfile,
+  audioState,
+  micStatus,
+  micLevel,
+  outputMuted,
+  systemVolume,
+  voiceVolume,
+  onToggleMic,
+  onToggleOutputMute,
+  onChangeSystemVolume,
+  onChangeVoiceVolume,
+  onUnlockAudio,
   notice,
   onRetry,
   onLeave,
@@ -36,6 +75,7 @@ export function VideoStage({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showAudioPopover, setShowAudioPopover] = useState(false);
 
   const pinchRef = useRef<{ active: boolean; startDist: number; startZoom: number }>({
     active: false,
@@ -167,7 +207,11 @@ export function VideoStage({
       dragRef.current.moved = false;
       return;
     }
+    onUnlockAudio();
     void videoRef.current?.play().catch(() => {});
+    if (showAudioPopover) {
+      setShowAudioPopover(false);
+    }
     if (controlsVisible) {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       setControlsVisible(false);
@@ -292,6 +336,76 @@ export function VideoStage({
         </div>
 
         <div className="actions-row">
+          {showAudioPopover && (
+            <div className="audio-popover">
+              <div className="audio-pop-row">
+                <span>System</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={outputMuted ? 0 : systemVolume}
+                  onChange={(e) => onChangeSystemVolume(Number(e.target.value))}
+                />
+              </div>
+              <div className="audio-pop-row">
+                <span>Voice</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={outputMuted ? 0 : voiceVolume}
+                  onChange={(e) => onChangeVoiceVolume(Number(e.target.value))}
+                />
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`stage-icon-btn ${
+              !outputMuted && (audioState.systemAudio === 'active' || audioState.hostMic === 'active')
+                ? 'is-live'
+                : ''
+            }`}
+            onClick={() => {
+              showControls();
+              onUnlockAudio();
+              if (!showAudioPopover) {
+                setShowAudioPopover(true);
+              } else {
+                onToggleOutputMute();
+              }
+            }}
+            aria-label={outputMuted ? 'Unmute audio' : 'Audio & volume'}
+            title={outputMuted ? 'Unmute audio' : 'Audio & volume'}
+          >
+            {outputMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+
+          <button
+            type="button"
+            className={`stage-icon-btn ${micStatus === 'active' ? 'is-live' : ''}`}
+            disabled={!audioState.viewerMicAllowed}
+            onClick={() => {
+              showControls();
+              onToggleMic();
+            }}
+            aria-label={micStatus === 'active' ? 'Mute microphone' : 'Enable microphone'}
+            title={
+              !audioState.viewerMicAllowed
+                ? 'Host disabled viewer microphone'
+                : micStatus === 'active'
+                  ? 'Mute microphone'
+                  : 'Speak to host'
+            }
+          >
+            {micStatus === 'active' ? <Mic size={16} /> : <MicOff size={16} />}
+            {micStatus === 'active' && micLevel > 6 && <span className="mic-live-dot" />}
+          </button>
+
           {(isFullscreen || zoom > 1) && (
             <div className="zoom-group">
               <button

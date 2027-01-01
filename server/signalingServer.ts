@@ -184,7 +184,12 @@ export class SignalingServer {
       return;
     }
 
-    if (msg.type === 'answer' || msg.type === 'ice-candidate') {
+    if (
+      msg.type === 'offer' ||
+      msg.type === 'answer' ||
+      msg.type === 'ice-candidate' ||
+      msg.type === 'audio-state'
+    ) {
       // Enforce viewerId from authenticated socket metadata (prevent spoofing)
       this.events.onViewerMessage({
         ...msg,

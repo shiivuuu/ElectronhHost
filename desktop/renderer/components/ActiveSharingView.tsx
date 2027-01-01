@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Headphones, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { QUALITY_PROFILES } from '@shared/constants';
-import type { QualityProfileId, SessionInfo, ViewerInfo } from '@shared/types';
+import type { AudioSourceStatus, QualityProfileId, SessionInfo, ViewerInfo } from '@shared/types';
 
 interface ActiveSharingViewProps {
   session: SessionInfo;
@@ -8,6 +9,21 @@ interface ActiveSharingViewProps {
   viewers: ViewerInfo[];
   qualityProfile: QualityProfileId;
   autoAdaptive: boolean;
+  systemAudioStatus: AudioSourceStatus;
+  hostMicStatus: AudioSourceStatus;
+  viewerMicAllowed: boolean;
+  viewerToViewer: boolean;
+  systemAudioLevel: number;
+  hostMicLevel: number;
+  viewerAudioVolume: number;
+  viewerAudioMuted: boolean;
+  viewerMicActiveMap: Record<string, boolean>;
+  onToggleSystemAudio: () => void;
+  onToggleHostMic: () => void;
+  onToggleViewerMicAllowed: () => void;
+  onToggleViewerToViewer: () => void;
+  onChangeViewerVolume: (volume: number) => void;
+  onToggleViewerAudioMute: () => void;
   onChangeQuality: (profile: QualityProfileId) => void;
   onToggleAutoAdaptive: (enabled: boolean) => void;
   onKickViewer: (viewerId: string) => void;
@@ -24,6 +40,21 @@ export function ActiveSharingView({
   viewers,
   qualityProfile,
   autoAdaptive,
+  systemAudioStatus,
+  hostMicStatus,
+  viewerMicAllowed,
+  viewerToViewer,
+  systemAudioLevel,
+  hostMicLevel,
+  viewerAudioVolume,
+  viewerAudioMuted,
+  viewerMicActiveMap,
+  onToggleSystemAudio,
+  onToggleHostMic,
+  onToggleViewerMicAllowed,
+  onToggleViewerToViewer,
+  onChangeViewerVolume,
+  onToggleViewerAudioMute,
   onChangeQuality,
   onToggleAutoAdaptive,
   onKickViewer,
@@ -212,6 +243,101 @@ export function ActiveSharingView({
       </div>
 
       <div className="bento-card" style={{ marginTop: 16 }}>
+        <div className="row-between" style={{ marginBottom: 12 }}>
+          <h2 className="card-heading">Audio &amp; Voice Controls</h2>
+          <span className="muted-text">
+            {systemAudioStatus === 'active' || hostMicStatus === 'active'
+              ? 'Audio Live'
+              : systemAudioStatus === 'unavailable' && hostMicStatus === 'unavailable'
+                ? 'Audio Unavailable'
+                : 'Audio Muted'}
+          </span>
+        </div>
+
+        <div className="seg-pills" style={{ marginBottom: 12 }}>
+          <button
+            type="button"
+            className={`seg-pill ${systemAudioStatus === 'active' ? 'active active-blue' : ''}`}
+            disabled={systemAudioStatus === 'unavailable'}
+            onClick={onToggleSystemAudio}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {systemAudioStatus === 'active' ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              System Audio:{' '}
+              {systemAudioStatus === 'active'
+                ? 'Active'
+                : systemAudioStatus === 'unavailable'
+                  ? 'Unavailable'
+                  : 'Muted'}
+              {systemAudioStatus === 'active' && systemAudioLevel > 6 && (
+                <span className="dot ok" />
+              )}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`seg-pill ${hostMicStatus === 'active' ? 'active' : ''}`}
+            onClick={onToggleHostMic}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {hostMicStatus === 'active' ? <Mic size={14} /> : <MicOff size={14} />}
+              Host Mic:{' '}
+              {hostMicStatus === 'active'
+                ? 'Live'
+                : hostMicStatus === 'unavailable'
+                  ? 'Unavailable'
+                  : 'Muted'}
+              {hostMicStatus === 'active' && hostMicLevel > 6 && <span className="dot ok" />}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`seg-pill ${viewerMicAllowed ? 'active active-blue' : ''}`}
+            onClick={onToggleViewerMicAllowed}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Headphones size={14} />
+              Viewer Mic: {viewerMicAllowed ? 'Allowed' : 'Blocked'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`seg-pill ${viewerToViewer ? 'active active-blue' : ''}`}
+            onClick={onToggleViewerToViewer}
+          >
+            Viewer-to-Viewer: {viewerToViewer ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="row-between" style={{ gap: 14 }}>
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            onClick={onToggleViewerAudioMute}
+          >
+            {viewerAudioMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            {viewerAudioMuted ? 'Unmute Viewers' : 'Mute Viewers'}
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, maxWidth: 280 }}>
+            <span className="muted-text">Viewer Volume</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={viewerAudioMuted ? 0 : viewerAudioVolume}
+              onChange={(e) => onChangeViewerVolume(Number(e.target.value))}
+              style={{ flex: 1 }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="bento-card" style={{ marginTop: 16 }}>
         <h2 className="card-heading" style={{ marginBottom: 12 }}>
           Connected Devices ({viewers.length})
         </h2>
@@ -235,6 +361,7 @@ export function ActiveSharingView({
                 <div>
                   <div>
                     <strong>{v.remoteAddress.replace(/^::ffff:/, '')}</strong> — {v.state}
+                    {viewerMicActiveMap[v.viewerId] ? ' • Mic Live' : ''}
                   </div>
                   <div className="muted-text">
                     {QUALITY_PROFILES[v.qualityProfile]?.label ?? v.qualityProfile}

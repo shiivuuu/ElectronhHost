@@ -45,7 +45,7 @@ export function configureSessionPermissions(): void {
         sources.find((s) => s.id.startsWith('screen:')) ??
         sources[0];
 
-      callback({ video: selected });
+      callback({ video: selected, audio: 'loopback' });
     } catch {
       callback({});
     }
