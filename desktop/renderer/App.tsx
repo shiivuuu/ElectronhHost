@@ -26,7 +26,7 @@ type NavTab = 'dashboard' | 'share' | 'settings';
 
 export function App() {
   const [tab, setTab] = useState<NavTab>('dashboard');
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [connectivity, setConnectivity] = useState<ConnectivityStatus | null>(null);
   const [internetAvailable, setInternetAvailable] = useState<boolean | null>(null);
   const [sources, setSources] = useState<CaptureSource[]>([]);
@@ -131,7 +131,7 @@ export function App() {
               </button>
             </div>
 
-            <div className="status-chip">
+            <div className={`status-chip ${connectivity?.localNetworkAvailable ? 'ready' : ''}`}>
               <span
                 className={`dot ${connectivity?.localNetworkAvailable ? 'ok' : 'warn'}`}
               />
@@ -266,7 +266,7 @@ export function App() {
                     <div className="seg-pills" style={{ marginBottom: 16 }}>
                       <button
                         type="button"
-                        className={`seg-pill ${mode === 'wifi' ? 'active' : ''}`}
+                        className={`seg-pill ${mode === 'wifi' ? 'active active-blue' : ''}`}
                         onClick={() => setMode('wifi')}
                       >
                         Same Wi-Fi
@@ -280,7 +280,7 @@ export function App() {
                       </button>
                       <button
                         type="button"
-                        className={`seg-pill ${mode === 'ethernet' ? 'active' : ''}`}
+                        className={`seg-pill ${mode === 'ethernet' ? 'active active-blue' : ''}`}
                         onClick={() => setMode('ethernet')}
                       >
                         Network Cable
