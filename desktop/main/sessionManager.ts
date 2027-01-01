@@ -1,0 +1,146 @@
+import { DEFAULT_HOST_SETTINGS } from '../../shared/constants';
+import { LocalServer, resolveViewerDistPath } from '../../server/localServer';
+import { SessionService } from '../../server/sessionService';
+import type {
+  ConnectionMode,
+  ConnectionState,
+  HostSettings,
+  QualityProfileId,
+  SessionInfo,
+  SignalingMessage,
+  ViewerInfo,
+  ViewerStreamStats,
+} from '../../shared/types';
+import type { NetworkManager } from './networkManager';
+
+export interface SessionManagerEvents {
+  onSignalingMessage: (msg: SignalingMessage) => void;
+  onViewerJoined: (viewer: ViewerInfo) => void;
+  onViewerLeft: (viewerId: string) => void;
+  onSessionExpired: () => void;
+}
+
+export class SessionManager {
+  private readonly sessionService = new SessionService();
+  private readonly localServer = new LocalServer(this.sessionService);
+  private settings: HostSettings = { ...DEFAULT_HOST_SETTINGS };
+  private expirationTimer: NodeJS.Timeout | null = null;
+  private activeQualityProfile: QualityProfileId = DEFAULT_HOST_SETTINGS.defaultQualityProfile;
+
+  constructor(
+    private readonly networkManager: NetworkManager,
+    private readonly events: SessionManagerEvents,
+    private readonly appPath?: string
+  ) {}
+
+  getSettings(): HostSettings {
+    return { ...this.settings };
+  }
+
+  saveSettings(partial: Partial<HostSettings>): HostSettings {
+    if (partial.port !== undefined) {
+      const p = Number(partial.port);
+      if (Number.isInteger(p) && p >= 1024 && p <= 65535) {
+        this.settings.port = p;
+      }
+    }
+    if (partial.maxViewers !== undefined) {
+      const m = Number(partial.maxViewers);
+      if (Number.isInteger(m) && m >= 1 && m <= 5) {
+        this.settings.maxViewers = m;
+      }
+    }
+    if (partial.defaultQualityProfile) {
+      this.settings.defaultQualityProfile = partial.defaultQualityProfile;
+      this.activeQualityProfile = partial.defaultQualityProfile;
+    }
+    if (typeof partial.autoAdaptiveQuality === 'boolean') {
+      this.settings.autoAdaptiveQuality = partial.autoAdaptiveQuality;
+    }
+    if (typeof partial.requirePin === 'boolean') {
+      this.settings.requirePin = partial.requirePin;
+    }
+    if (partial.sessionTimeoutMinutes !== undefined) {
+      const t = Number(partial.sessionTimeoutMinutes);
+      if (Number.isInteger(t) && t >= 5 && t <= 720) {
+        this.settings.sessionTimeoutMinutes = t;
+      }
+    }
+    return this.getSettings();
+  }
+
+  async startSession(options: {
+    interfaceAddress: string;
+    mode: ConnectionMode;
+    port?: number;
+    maxViewers?: number;
+    qualityProfile?: QualityProfileId;
+  }): Promise<SessionInfo> {
+    await this.stopSession();
+
+    const port = options.port ?? this.settings.port;
+    const maxViewers = options.maxViewers ?? this.settings.maxViewers;
+    this.activeQualityProfile = options.qualityProfile ?? this.settings.defaultQualityProfile;
+    this.networkManager.selectAddress(options.interfaceAddress);
+
+    const bound = await this.localServer.start({
+      hostAddress: options.interfaceAddress,
+      port,
+      viewerDistPath: resolveViewerDistPath(this.appPath),
+      getDefaultQualityProfile: () => this.activeQualityProfile,
+      onViewerJoined: (viewer) => this.events.onViewerJoined(viewer),
+      onViewerLeft: (viewerId) => this.events.onViewerLeft(viewerId),
+      onViewerMessage: (msg) => this.events.onSignalingMessage(msg),
+    });
+
+    const session = await this.sessionService.createSession({
+      hostAddress: bound.address,
+      port: bound.port,
+      mode: options.mode,
+      maxViewers,
+      timeoutMinutes: this.settings.sessionTimeoutMinutes,
+      requirePin: this.settings.requirePin,
+    });
+
+    this.expirationTimer = setInterval(() => {
+      if (this.sessionService.isExpired()) {
+        void this.stopSession().then(() => {
+          this.events.onSessionExpired();
+        });
+      }
+    }, 15_000);
+
+    return session;
+  }
+
+  async stopSession(): Promise<void> {
+    if (this.expirationTimer) {
+      clearInterval(this.expirationTimer);
+      this.expirationTimer = null;
+    }
+    this.sessionService.endSession();
+    await this.localServer.stop();
+  }
+
+  kickViewer(viewerId: string): void {
+    this.localServer.kickViewer(viewerId, 'Removed by host');
+  }
+
+  sendSignaling(message: SignalingMessage): void {
+    if ('viewerId' in message && message.viewerId) {
+      this.localServer.sendToViewer(message.viewerId, message);
+    }
+  }
+
+  updateViewerState(viewerId: string, state: ConnectionState): void {
+    this.sessionService.updateViewerState(viewerId, state);
+  }
+
+  updateViewerStats(
+    viewerId: string,
+    stats: ViewerStreamStats,
+    profile: QualityProfileId
+  ): void {
+    this.sessionService.updateViewerStats(viewerId, stats, profile);
+  }
+}

@@ -1,0 +1,209 @@
+import { QUALITY_PROFILES } from '@shared/constants';
+import type {
+  CaptureSource,
+  ConnectionMode,
+  ConnectivityStatus,
+  QualityProfileId,
+} from '@shared/types';
+
+interface StartSharingViewProps {
+  sources: CaptureSource[];
+  selectedSourceId: string;
+  onSelectSource: (id: string) => void;
+  onRefreshSources: () => void;
+  connectivity: ConnectivityStatus | null;
+  mode: ConnectionMode;
+  onChangeMode: (mode: ConnectionMode) => void;
+  selectedAddress: string;
+  onSelectAddress: (addr: string) => void;
+  onRefreshNetwork: () => void;
+  onOpenHotspotSettings: () => void;
+  qualityProfile: QualityProfileId;
+  onChangeQuality: (profile: QualityProfileId) => void;
+  onStart: () => void;
+  isStarting: boolean;
+}
+
+export function StartSharingView({
+  sources,
+  selectedSourceId,
+  onSelectSource,
+  onRefreshSources,
+  connectivity,
+  mode,
+  onChangeMode,
+  selectedAddress,
+  onSelectAddress,
+  onRefreshNetwork,
+  onOpenHotspotSettings,
+  qualityProfile,
+  onChangeQuality,
+  onStart,
+  isStarting,
+}: StartSharingViewProps) {
+  const screens = sources.filter((s) => s.type === 'screen');
+  const windows = sources.filter((s) => s.type === 'window');
+  const isCampusOrSharedIp = selectedAddress.startsWith('10.');
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1>Share Your Screen</h1>
+          <p className="page-subtitle">
+            Pick what you want to share and how your phone or other laptop will connect.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!selectedSourceId || !selectedAddress || isStarting}
+          onClick={onStart}
+        >
+          {isStarting ? 'Starting...' : 'Start Sharing'}
+        </button>
+      </div>
+
+      <div className="grid-2" style={{ marginBottom: 20 }}>
+        <div className="glass-card">
+          <div className="row-between" style={{ marginBottom: 14 }}>
+            <h2 style={{ margin: 0 }}>How to Connect</h2>
+            <button type="button" className="btn btn-glass btn-sm" onClick={onRefreshNetwork}>
+              Refresh
+            </button>
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="conn-mode">Connection Type</label>
+            <select
+              id="conn-mode"
+              value={mode}
+              onChange={(e) => onChangeMode(e.target.value as ConnectionMode)}
+            >
+              <option value="wifi">Same Wi-Fi (Phone &amp; PC on the same Wi-Fi)</option>
+              <option value="hotspot">
+                This PC&apos;s Hotspot (Best if public Wi-Fi blocks devices)
+              </option>
+              <option value="ethernet">Network Cable (Ethernet)</option>
+              <option value="wifi-direct" disabled>
+                Direct Wireless (Coming Soon)
+              </option>
+            </select>
+          </div>
+
+          <div className="field-group" style={{ marginBottom: mode === 'hotspot' || isCampusOrSharedIp ? 14 : 0 }}>
+            <label htmlFor="net-iface">Network Address</label>
+            <select
+              id="net-iface"
+              value={selectedAddress}
+              onChange={(e) => onSelectAddress(e.target.value)}
+            >
+              {connectivity?.interfaces.length ? (
+                connectivity.interfaces.map((iface) => (
+                  <option key={iface.id} value={iface.address}>
+                    {iface.name} ({iface.address})
+                    {iface.isHotspot ? ' — Hotspot' : ''}
+                    {iface.isVirtual ? ' — Virtual' : ''}
+                  </option>
+                ))
+              ) : (
+                <option value="">No Wi-Fi or local network found</option>
+              )}
+            </select>
+          </div>
+
+          {mode === 'hotspot' && (
+            <div className="glass-alert-info">
+              <strong>Using This PC&apos;s Hotspot:</strong> Turn on Windows Mobile Hotspot,
+              connect your phone to it, then click <strong>Refresh</strong> above and choose the{' '}
+              <code>192.168.137.x</code> hotspot network.
+              <div style={{ marginTop: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-glass btn-sm"
+                  onClick={onOpenHotspotSettings}
+                >
+                  Open Hotspot Settings
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode !== 'hotspot' && isCampusOrSharedIp && (
+            <div className="glass-alert-info">
+              <strong>Having trouble connecting?</strong> Networks like{' '}
+              <code>{selectedAddress}</code> (campus, office, or shared Wi-Fi) often block
+              device-to-device video. If your phone stalls, switch to{' '}
+              <strong>This PC&apos;s Hotspot</strong> above.
+            </div>
+          )}
+        </div>
+
+        <div className="glass-card">
+          <h2>Picture Quality</h2>
+          <div className="field-group">
+            <label htmlFor="quality-select">Choose Quality</label>
+            <select
+              id="quality-select"
+              value={qualityProfile}
+              onChange={(e) => onChangeQuality(e.target.value as QualityProfileId)}
+            >
+              {Object.values(QUALITY_PROFILES).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} — {p.description}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="page-subtitle">
+            Quality adjusts automatically if your Wi-Fi slows down, keeping text crisp and easy
+            to read.
+          </p>
+        </div>
+      </div>
+
+      <div className="glass-card" style={{ marginBottom: 20 }}>
+        <div className="row-between" style={{ marginBottom: 14 }}>
+          <h2 style={{ margin: 0 }}>Your Screens ({screens.length})</h2>
+          <button type="button" className="btn btn-glass btn-sm" onClick={onRefreshSources}>
+            Refresh
+          </button>
+        </div>
+        <div className="source-grid">
+          {screens.map((src) => (
+            <button
+              key={src.id}
+              type="button"
+              className={`source-tile ${selectedSourceId === src.id ? 'selected' : ''}`}
+              onClick={() => onSelectSource(src.id)}
+            >
+              <img className="source-thumb" src={src.thumbnailDataUrl} alt={src.name} />
+              <div className="source-name" title={src.name}>
+                {src.name}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="glass-card">
+        <h2>Open Apps ({windows.length})</h2>
+        <div className="source-grid">
+          {windows.map((src) => (
+            <button
+              key={src.id}
+              type="button"
+              className={`source-tile ${selectedSourceId === src.id ? 'selected' : ''}`}
+              onClick={() => onSelectSource(src.id)}
+            >
+              <img className="source-thumb" src={src.thumbnailDataUrl} alt={src.name} />
+              <div className="source-name" title={src.name}>
+                {src.name}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
