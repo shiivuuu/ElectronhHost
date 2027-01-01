@@ -25,12 +25,14 @@ function sendToRenderer(channel: string, payload?: unknown): void {
 
 function createMainWindow(): void {
   Menu.setApplicationMenu(null);
+  const iconPath = path.resolve(__dirname, '..', '..', '..', 'build', 'icon.png');
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 820,
     minWidth: 960,
     minHeight: 680,
     title: 'Electron host',
+    icon: iconPath,
     backgroundColor: '#060913',
     autoHideMenuBar: true,
     webPreferences: {
