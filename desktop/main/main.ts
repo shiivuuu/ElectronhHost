@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import { NetworkManager } from './networkManager';
@@ -23,9 +24,15 @@ function sendToRenderer(channel: string, payload?: unknown): void {
   }
 }
 
+function resolveBuildAsset(filename: string): string {
+  const fromDist = path.resolve(__dirname, '..', '..', '..', 'build', filename);
+  if (fs.existsSync(fromDist)) return fromDist;
+  return path.join(app.getAppPath(), 'build', filename);
+}
+
 function createMainWindow(): void {
   Menu.setApplicationMenu(null);
-  const iconPath = path.resolve(__dirname, '..', '..', '..', 'build', 'icon.png');
+  const iconPath = resolveBuildAsset('icon-dark.png');
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 820,
@@ -78,6 +85,15 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('network:openHotspotSettings', async () => {
     await networkManager.openWindowsHotspotSettings();
+  });
+
+  ipcMain.handle('app:setThemeIcon', (_event, theme: unknown) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const filename = theme === 'light' ? 'icon-light.png' : 'icon-dark.png';
+    const nextIcon = resolveBuildAsset(filename);
+    if (fs.existsSync(nextIcon)) {
+      mainWindow.setIcon(nextIcon);
+    }
   });
 
   ipcMain.handle('capture:getSources', () => {

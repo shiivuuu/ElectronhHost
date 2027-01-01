@@ -25,6 +25,7 @@ const desktopApi: DesktopBridgeApi = {
   updateViewerState: (viewerId, state) =>
     ipcRenderer.invoke('viewer:updateState', { viewerId, state }),
   openHotspotSettings: () => ipcRenderer.invoke('network:openHotspotSettings'),
+  setThemeIcon: (theme) => ipcRenderer.invoke('app:setThemeIcon', theme),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (settings) => ipcRenderer.invoke('settings:save', settings),
   onSignalingMessage: (cb) => subscribe('signaling:message', cb),

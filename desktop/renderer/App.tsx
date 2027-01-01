@@ -40,6 +40,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    void window.desktopApi.setThemeIcon(theme);
   }, [theme]);
 
   const refreshNetwork = useCallback(async () => {
@@ -104,7 +105,7 @@ export function App() {
         {/* Top Frosted Header */}
         <header className="shell-header">
           <div className="brand-pill">
-            <BrandLogo size={38} />
+            <BrandLogo size={38} theme={theme} />
             <div>
               <div className="brand-name">
                 Electron <span style={{ color: '#fb923c' }}>host</span>
