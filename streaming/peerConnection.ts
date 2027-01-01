@@ -21,10 +21,11 @@ function preferScreenCodecs(transceiver: RTCRtpTransceiver): void {
 
     const score = (mimeType: string): number => {
       const m = mimeType.toLowerCase();
-      if (m === 'video/vp9') return 4;
-      if (m === 'video/h264') return 3;
-      if (m === 'video/av1') return 2;
-      if (m === 'video/vp8') return 1;
+      // Prioritize hardware-accelerated H.264 first for lowest encode/decode latency on Windows + Android
+      if (m === 'video/h264') return 4;
+      if (m === 'video/vp8') return 3;
+      if (m === 'video/vp9') return 2;
+      if (m === 'video/av1') return 1;
       return 0;
     };
 

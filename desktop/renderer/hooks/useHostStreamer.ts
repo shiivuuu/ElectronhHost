@@ -185,9 +185,10 @@ export function useHostStreamer() {
 
       try {
         await window.desktopApi.selectCaptureSource(params.sourceId);
+        const targetFps = QUALITY_PROFILES[params.qualityProfile]?.maxFramerate ?? 30;
         const stream = await navigator.mediaDevices.getDisplayMedia({
           video: {
-            frameRate: { ideal: 60, max: 60 },
+            frameRate: { ideal: targetFps, max: 60 },
             width: { max: 1920 },
             height: { max: 1080 },
           },
@@ -625,6 +626,14 @@ export function useHostStreamer() {
         });
       } else if (msg.type === 'answer') {
         await entry.peer.acceptAnswer(msg.sdp);
+        const sender = entry.peer.getVideoSender();
+        if (sender) {
+          try {
+            await entry.quality.applyToSender(sender, entry.quality.getProfile());
+          } catch {
+            // Ignore if browser rejects parameter update
+          }
+        }
       } else if (msg.type === 'ice-candidate') {
         await entry.peer.addIceCandidate(msg.candidate);
       } else if (msg.type === 'audio-state') {

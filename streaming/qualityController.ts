@@ -90,9 +90,10 @@ export class AdaptiveQualityController {
     const profile = QUALITY_PROFILES[this.currentProfile];
     const isCongested =
       stats.packetLossPct >= 3.0 ||
-      stats.rttMs >= 180 ||
-      stats.framesDropped >= 8 ||
+      stats.rttMs >= 160 ||
+      stats.framesDropped >= 6 ||
       stats.qualityLimitationReason === 'bandwidth' ||
+      stats.qualityLimitationReason === 'cpu' ||
       (availableOutgoingBitrateBps !== null &&
         availableOutgoingBitrateBps > 0 &&
         availableOutgoingBitrateBps < profile.minBitrateBps);

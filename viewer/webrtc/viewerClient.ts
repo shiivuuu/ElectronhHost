@@ -406,8 +406,9 @@ export class ViewerClient {
               jitterBufferTarget?: number;
             };
             try {
-              if ('playoutDelayHint' in rx) rx.playoutDelayHint = 0.05;
-              if ('jitterBufferTarget' in rx) rx.jitterBufferTarget = 50;
+              // Minimize receiver jitter buffer delay for real-time screen mirroring
+              if ('playoutDelayHint' in rx) rx.playoutDelayHint = 0;
+              if ('jitterBufferTarget' in rx) rx.jitterBufferTarget = 0;
             } catch {
               // Ignore if browser does not support low-latency jitter buffer hints
             }
