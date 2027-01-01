@@ -1,4 +1,4 @@
-export type ConnectionMode = 'wifi' | 'hotspot' | 'ethernet' | 'wifi-direct';
+export type ConnectionMode = 'wifi' | 'hotspot' | 'ethernet' | 'wifi-direct' | 'direct-stream';
 
 export type ConnectionState =
   | 'Idle'
@@ -88,6 +88,7 @@ export interface ViewerStreamStats {
   rttMs: number;
   framesDropped: number;
   qualityLimitationReason: string;
+  transportProtocol?: 'udp' | 'tcp' | 'unknown';
   timestamp: number;
 }
 
@@ -98,6 +99,7 @@ export interface HostSettings {
   autoAdaptiveQuality: boolean;
   requirePin: boolean;
   sessionTimeoutMinutes: number;
+  relayUrl: string;
 }
 
 // WebSocket Signaling Protocol
@@ -175,6 +177,7 @@ export interface DesktopBridgeApi {
     port?: number;
     maxViewers?: number;
     qualityProfile?: QualityProfileId;
+    relayUrl?: string;
   }) => Promise<SessionInfo>;
   stopSession: () => Promise<void>;
   kickViewer: (viewerId: string) => Promise<void>;

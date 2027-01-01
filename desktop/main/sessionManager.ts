@@ -1,5 +1,6 @@
 import { DEFAULT_HOST_SETTINGS } from '../../shared/constants';
 import { LocalServer, resolveViewerDistPath } from '../../server/localServer';
+import { RelayClient } from '../../server/relayClient';
 import { SessionService } from '../../server/sessionService';
 import type {
   ConnectionMode,
@@ -23,6 +24,7 @@ export interface SessionManagerEvents {
 export class SessionManager {
   private readonly sessionService = new SessionService();
   private readonly localServer = new LocalServer(this.sessionService);
+  private relayClient: RelayClient | null = null;
   private settings: HostSettings = { ...DEFAULT_HOST_SETTINGS };
   private expirationTimer: NodeJS.Timeout | null = null;
   private activeQualityProfile: QualityProfileId = DEFAULT_HOST_SETTINGS.defaultQualityProfile;
@@ -66,6 +68,9 @@ export class SessionManager {
         this.settings.sessionTimeoutMinutes = t;
       }
     }
+    if (typeof partial.relayUrl === 'string') {
+      this.settings.relayUrl = partial.relayUrl.trim();
+    }
     return this.getSettings();
   }
 
@@ -75,12 +80,61 @@ export class SessionManager {
     port?: number;
     maxViewers?: number;
     qualityProfile?: QualityProfileId;
+    relayUrl?: string;
   }): Promise<SessionInfo> {
     await this.stopSession();
 
     const port = options.port ?? this.settings.port;
     const maxViewers = options.maxViewers ?? this.settings.maxViewers;
     this.activeQualityProfile = options.qualityProfile ?? this.settings.defaultQualityProfile;
+
+    if (options.mode === 'direct-stream') {
+      const relayUrl = (options.relayUrl ?? this.settings.relayUrl).trim();
+      if (!relayUrl) {
+        throw new Error(
+          'Enter a Direct Stream Relay URL in Preferences (or run "npm run start:relay") to share over the internet.'
+        );
+      }
+      this.settings.relayUrl = relayUrl;
+
+      const normalizedHttpBase = relayUrl
+        .replace(/^wss:\/\//i, 'https://')
+        .replace(/^ws:\/\//i, 'http://')
+        .replace(/\/+$/, '');
+
+      const session = await this.sessionService.createSession({
+        hostAddress: options.interfaceAddress || '0.0.0.0',
+        port,
+        mode: 'direct-stream',
+        maxViewers,
+        timeoutMinutes: this.settings.sessionTimeoutMinutes,
+        requirePin: this.settings.requirePin,
+        publicBaseUrl: normalizedHttpBase,
+      });
+
+      const relay = new RelayClient(
+        this.sessionService,
+        {
+          onViewerJoined: (viewer) => this.events.onViewerJoined(viewer),
+          onViewerLeft: (viewerId) => this.events.onViewerLeft(viewerId),
+          onViewerMessage: (msg) => this.events.onSignalingMessage(msg),
+        },
+        () => this.activeQualityProfile
+      );
+      await relay.connect(relayUrl, session.sessionId);
+      this.relayClient = relay;
+
+      this.expirationTimer = setInterval(() => {
+        if (this.sessionService.isExpired()) {
+          void this.stopSession().then(() => {
+            this.events.onSessionExpired();
+          });
+        }
+      }, 15_000);
+
+      return session;
+    }
+
     this.networkManager.selectAddress(options.interfaceAddress);
 
     const bound = await this.localServer.start({
@@ -118,16 +172,22 @@ export class SessionManager {
       clearInterval(this.expirationTimer);
       this.expirationTimer = null;
     }
+    if (this.relayClient) {
+      this.relayClient.close();
+      this.relayClient = null;
+    }
     this.sessionService.endSession();
     await this.localServer.stop();
   }
 
   kickViewer(viewerId: string): void {
+    this.relayClient?.kickViewer(viewerId, 'Removed by host');
     this.localServer.kickViewer(viewerId, 'Removed by host');
   }
 
   sendSignaling(message: SignalingMessage): void {
     if ('viewerId' in message && message.viewerId) {
+      this.relayClient?.sendToViewer(message.viewerId, message);
       this.localServer.sendToViewer(message.viewerId, message);
     }
   }

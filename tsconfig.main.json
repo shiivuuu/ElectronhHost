@@ -16,6 +16,7 @@
     "desktop/main/**/*.ts",
     "desktop/preload/**/*.ts",
     "server/**/*.ts",
+    "relay/**/*.ts",
     "networking/**/*.ts",
     "shared/**/*.ts"
   ],

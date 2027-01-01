@@ -103,6 +103,12 @@ npm run package:win
 3. Click **Refresh** in **Start Sharing**, select **Mode 2: Host Wi-Fi Hotspot**, and select the `192.168.137.x` hotspot adapter.
 4. Choose your screen/window and click **Start Sharing**, then scan the QR code and enter the PIN.
 
+### Mode 3: Direct Stream (Internet / Anywhere via UDP/TCP P2P)
+Share your screen with viewers on **any network** (different Wi-Fi or mobile data) with **zero data storage**:
+1. Start the stateless signaling relay (`npm run start:relay` or deploy `relay/relayServer.ts` to Render, Railway, Fly.io, or your own VPS). The relay only forwards WebRTC handshake JSON in RAM — it stores zero video, zero logs, and zero user data.
+2. In **Electron host**, open **Share Screen** (or **Preferences**), select **Direct Stream (Internet / Anywhere via UDP/TCP P2P)**, and enter your Relay URL (e.g. `https://your-relay.example.com`).
+3. Click **Start Sharing**, then send the **Viewer Link** + **6-digit code** (or **QR code** for instant 1-tap connect) to any viewer. Video streams directly peer-to-peer over DTLS-SRTP encrypted **UDP** (with automatic **TCP** fallback).
+
 ---
 
 ## Troubleshooting

@@ -88,7 +88,11 @@ export function ActiveSharingView({
             {viewers.length} / {session.maxViewers}
           </div>
           <div className="muted-text">
-            {session.mode === 'hotspot' ? 'PC Hotspot' : 'Local Wi-Fi'}
+            {session.mode === 'hotspot'
+              ? 'PC Hotspot'
+              : session.mode === 'direct-stream'
+                ? 'Direct Stream (Internet)'
+                : 'Local Wi-Fi'}
           </div>
         </div>
         <div className="bento-card">
@@ -109,7 +113,11 @@ export function ActiveSharingView({
           </div>
           <div className="muted-text">
             {primaryStats
-              ? `Loss ${primaryStats.packetLossPct}% • Delay ${primaryStats.rttMs} ms`
+              ? `Loss ${primaryStats.packetLossPct}% • Delay ${primaryStats.rttMs} ms${
+                  primaryStats.transportProtocol && primaryStats.transportProtocol !== 'unknown'
+                    ? ` • ${primaryStats.transportProtocol.toUpperCase()}`
+                    : ''
+                }`
               : QUALITY_PROFILES[qualityProfile].label}
           </div>
         </div>

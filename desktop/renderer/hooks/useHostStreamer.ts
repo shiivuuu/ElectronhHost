@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { INTERNET_RTC_CONFIG, OFFLINE_RTC_CONFIG } from '@shared/constants';
 import { ManagedPeerConnection } from '@streaming/peerConnection';
 import { AdaptiveQualityController } from '@streaming/qualityController';
 import { extractOutboundStats, type PreviousStatsSample } from '@streaming/networkStats';
@@ -33,6 +34,7 @@ export function useHostStreamer() {
   const streamRef = useRef<MediaStream | null>(null);
   const qualityProfileRef = useRef<QualityProfileId>(qualityProfile);
   const autoAdaptiveRef = useRef(autoAdaptive);
+  const modeRef = useRef<ConnectionMode>('wifi');
 
   qualityProfileRef.current = qualityProfile;
   autoAdaptiveRef.current = autoAdaptive;
@@ -68,11 +70,13 @@ export function useHostStreamer() {
       mode: ConnectionMode;
       qualityProfile: QualityProfileId;
       autoAdaptive: boolean;
+      relayUrl?: string;
     }) => {
       setError(null);
       setHostState('Creating session');
       setQualityProfile(params.qualityProfile);
       setAutoAdaptive(params.autoAdaptive);
+      modeRef.current = params.mode;
 
       try {
         await window.desktopApi.selectCaptureSource(params.sourceId);
@@ -97,6 +101,7 @@ export function useHostStreamer() {
           interfaceAddress: params.interfaceAddress,
           mode: params.mode,
           qualityProfile: params.qualityProfile,
+          relayUrl: params.relayUrl,
         });
 
         setSession(created);
@@ -160,27 +165,33 @@ export function useHostStreamer() {
         autoAdaptiveRef.current
       );
 
-      const peer = new ManagedPeerConnection({
-        onIceCandidate: (candidate) => {
-          void window.desktopApi.sendSignaling({
-            type: 'ice-candidate',
-            viewerId: viewer.viewerId,
-            candidate,
-          });
+      const rtcConfig =
+        modeRef.current === 'direct-stream' ? INTERNET_RTC_CONFIG : OFFLINE_RTC_CONFIG;
+
+      const peer = new ManagedPeerConnection(
+        {
+          onIceCandidate: (candidate) => {
+            void window.desktopApi.sendSignaling({
+              type: 'ice-candidate',
+              viewerId: viewer.viewerId,
+              candidate,
+            });
+          },
+          onStateChange: (state) => {
+            const entry = peersRef.current.get(viewer.viewerId);
+            if (entry) {
+              entry.viewer = { ...entry.viewer, state };
+              setViewers(Array.from(peersRef.current.values()).map((e) => e.viewer));
+            }
+            void window.desktopApi.updateViewerState(viewer.viewerId, state);
+            if (state === 'Connected') {
+              setHostState('Connected');
+              setError(null);
+            }
+          },
         },
-        onStateChange: (state) => {
-          const entry = peersRef.current.get(viewer.viewerId);
-          if (entry) {
-            entry.viewer = { ...entry.viewer, state };
-            setViewers(Array.from(peersRef.current.values()).map((e) => e.viewer));
-          }
-          void window.desktopApi.updateViewerState(viewer.viewerId, state);
-          if (state === 'Connected') {
-            setHostState('Connected');
-            setError(null);
-          }
-        },
-      });
+        rtcConfig
+      );
 
       const sender = peer.attachStream(stream);
 

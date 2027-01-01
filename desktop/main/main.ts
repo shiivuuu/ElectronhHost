@@ -117,6 +117,7 @@ function registerIpcHandlers(): void {
         port?: number;
         maxViewers?: number;
         qualityProfile?: QualityProfileId;
+        relayUrl?: string;
       }
     ) => {
       if (!options || typeof options.interfaceAddress !== 'string') {

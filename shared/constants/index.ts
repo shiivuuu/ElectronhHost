@@ -54,6 +54,7 @@ export const DEFAULT_HOST_SETTINGS: HostSettings = {
   autoAdaptiveQuality: true,
   requirePin: true,
   sessionTimeoutMinutes: DEFAULT_SESSION_TIMEOUT_MINUTES,
+  relayUrl: '',
 };
 
 /**
@@ -63,4 +64,17 @@ export const DEFAULT_HOST_SETTINGS: HostSettings = {
 export const OFFLINE_RTC_CONFIG: RTCConfiguration = {
   iceServers: [],
   iceCandidatePoolSize: 0,
+};
+
+/**
+ * Public STUN configuration used ONLY in Direct Stream (Internet / Anywhere) mode
+ * so peers behind different NATs can establish a direct UDP (or TCP fallback)
+ * DTLS-SRTP connection without storing any media or data on servers.
+ */
+export const INTERNET_RTC_CONFIG: RTCConfiguration = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ],
+  iceCandidatePoolSize: 2,
 };

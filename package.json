@@ -12,6 +12,7 @@
     "build:viewer": "vite build --config vite.viewer.config.ts",
     "build": "npm run build:shared && npm run build:renderer && npm run build:viewer",
     "start": "npm run build && electron .",
+    "start:relay": "npm run build:shared && npm run build:viewer && node dist/relay/relayServer.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

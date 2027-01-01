@@ -83,6 +83,7 @@ export function App() {
       mode,
       qualityProfile: initialQuality,
       autoAdaptive: settings.autoAdaptiveQuality,
+      relayUrl: settings.relayUrl,
     });
     setTab('share');
   };
@@ -288,6 +289,13 @@ export function App() {
                       >
                         Network Cable
                       </button>
+                      <button
+                        type="button"
+                        className={`seg-pill ${mode === 'direct-stream' ? 'active' : ''}`}
+                        onClick={() => setMode('direct-stream')}
+                      >
+                        Direct Stream (Internet)
+                      </button>
                     </div>
 
                     <div className="muted-text" style={{ marginBottom: 10 }}>
@@ -393,6 +401,8 @@ export function App() {
                   onSelectAddress={setSelectedAddress}
                   onRefreshNetwork={() => void refreshNetwork()}
                   onOpenHotspotSettings={() => void window.desktopApi.openHotspotSettings()}
+                  relayUrl={settings.relayUrl}
+                  onChangeRelayUrl={(url) => void handleSaveSettings({ relayUrl: url })}
                   qualityProfile={initialQuality}
                   onChangeQuality={setInitialQuality}
                   onStart={() => void handleStart()}

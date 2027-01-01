@@ -30,6 +30,8 @@ export function extractOutboundStats(
   let packetsLost = 0;
   let rttMs = 0;
   let availableOutgoingBitrateBps: number | null = null;
+  let localCandidateId: string | null = null;
+  const candidateProtocols = new Map<string, string>();
 
   report.forEach((stat) => {
     if (stat.type === 'outbound-rtp' && stat.kind === 'video') {
@@ -48,7 +50,14 @@ export function extractOutboundStats(
       if (typeof stat.roundTripTime === 'number') {
         rttMs = Math.round(stat.roundTripTime * 1000);
       }
+    } else if (stat.type === 'local-candidate') {
+      if (typeof stat.id === 'string' && typeof stat.protocol === 'string') {
+        candidateProtocols.set(stat.id, stat.protocol.toLowerCase());
+      }
     } else if (stat.type === 'candidate-pair' && stat.nominated) {
+      if (typeof stat.localCandidateId === 'string') {
+        localCandidateId = stat.localCandidateId;
+      }
       if (typeof stat.currentRoundTripTime === 'number' && rttMs === 0) {
         rttMs = Math.round(stat.currentRoundTripTime * 1000);
       }
@@ -57,6 +66,10 @@ export function extractOutboundStats(
       }
     }
   });
+
+  const rawProto = localCandidateId ? candidateProtocols.get(localCandidateId) : undefined;
+  const transportProtocol: 'udp' | 'tcp' | 'unknown' =
+    rawProto === 'udp' ? 'udp' : rawProto === 'tcp' ? 'tcp' : 'unknown';
 
   let bitrateKbps = 0;
   let packetLossPct = 0;
@@ -86,6 +99,7 @@ export function extractOutboundStats(
       rttMs,
       framesDropped: deltaDropped,
       qualityLimitationReason,
+      transportProtocol,
       timestamp,
     },
     nextSample: {

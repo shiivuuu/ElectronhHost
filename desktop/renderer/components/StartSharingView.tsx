@@ -18,6 +18,8 @@ interface StartSharingViewProps {
   onSelectAddress: (addr: string) => void;
   onRefreshNetwork: () => void;
   onOpenHotspotSettings: () => void;
+  relayUrl: string;
+  onChangeRelayUrl: (url: string) => void;
   qualityProfile: QualityProfileId;
   onChangeQuality: (profile: QualityProfileId) => void;
   onStart: () => void;
@@ -36,6 +38,8 @@ export function StartSharingView({
   onSelectAddress,
   onRefreshNetwork,
   onOpenHotspotSettings,
+  relayUrl,
+  onChangeRelayUrl,
   qualityProfile,
   onChangeQuality,
   onStart,
@@ -44,6 +48,10 @@ export function StartSharingView({
   const screens = sources.filter((s) => s.type === 'screen');
   const windows = sources.filter((s) => s.type === 'window');
   const isCampusOrSharedIp = selectedAddress.startsWith('10.');
+  const canStart =
+    Boolean(selectedSourceId) &&
+    !isStarting &&
+    (mode === 'direct-stream' ? relayUrl.trim().length > 0 : Boolean(selectedAddress));
 
   return (
     <div className="panel-animate">
@@ -57,7 +65,7 @@ export function StartSharingView({
         <button
           type="button"
           className="btn btn-primary"
-          disabled={!selectedSourceId || !selectedAddress || isStarting}
+          disabled={!canStart}
           onClick={onStart}
         >
           {isStarting ? 'Starting...' : 'Start Sharing'}
@@ -85,35 +93,59 @@ export function StartSharingView({
                 This PC&apos;s Hotspot (Best if public Wi-Fi blocks devices)
               </option>
               <option value="ethernet">Network Cable (Ethernet)</option>
+              <option value="direct-stream">
+                Direct Stream (Internet / Anywhere via UDP/TCP P2P)
+              </option>
               <option value="wifi-direct" disabled>
                 Direct Wireless (Coming Soon)
               </option>
             </select>
           </div>
 
-          <div
-            className="field-group"
-            style={{ marginBottom: mode === 'hotspot' || isCampusOrSharedIp ? 12 : 0 }}
-          >
-            <label htmlFor="net-iface">Network Address</label>
-            <select
-              id="net-iface"
-              value={selectedAddress}
-              onChange={(e) => onSelectAddress(e.target.value)}
+          {mode === 'direct-stream' ? (
+            <>
+              <div className="field-group" style={{ marginBottom: 12 }}>
+                <label htmlFor="relay-url">Stateless Relay URL (Zero Data Stored)</label>
+                <input
+                  id="relay-url"
+                  type="url"
+                  value={relayUrl}
+                  onChange={(e) => onChangeRelayUrl(e.target.value)}
+                  placeholder="https://your-relay.example.com or http://localhost:8787"
+                />
+              </div>
+              <div className="alert-soft">
+                <strong>Direct Stream (UDP/TCP P2P):</strong> Video streams directly from your PC
+                to viewers anywhere over encrypted WebRTC (UDP with TCP fallback). The relay only
+                passes the initial handshake and stores zero data. Run{' '}
+                <code>npm run start:relay</code> or deploy <code>relay/relayServer.ts</code>.
+              </div>
+            </>
+          ) : (
+            <div
+              className="field-group"
+              style={{ marginBottom: mode === 'hotspot' || isCampusOrSharedIp ? 12 : 0 }}
             >
-              {connectivity?.interfaces.length ? (
-                connectivity.interfaces.map((iface) => (
-                  <option key={iface.id} value={iface.address}>
-                    {iface.name} ({iface.address})
-                    {iface.isHotspot ? ' — Hotspot' : ''}
-                    {iface.isVirtual ? ' — Virtual' : ''}
-                  </option>
-                ))
-              ) : (
-                <option value="">No Wi-Fi or local network found</option>
-              )}
-            </select>
-          </div>
+              <label htmlFor="net-iface">Network Address</label>
+              <select
+                id="net-iface"
+                value={selectedAddress}
+                onChange={(e) => onSelectAddress(e.target.value)}
+              >
+                {connectivity?.interfaces.length ? (
+                  connectivity.interfaces.map((iface) => (
+                    <option key={iface.id} value={iface.address}>
+                      {iface.name} ({iface.address})
+                      {iface.isHotspot ? ' — Hotspot' : ''}
+                      {iface.isVirtual ? ' — Virtual' : ''}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No Wi-Fi or local network found</option>
+                )}
+              </select>
+            </div>
+          )}
 
           {mode === 'hotspot' && (
             <div className="alert-soft">
@@ -132,7 +164,7 @@ export function StartSharingView({
             </div>
           )}
 
-          {mode !== 'hotspot' && isCampusOrSharedIp && (
+          {mode !== 'hotspot' && mode !== 'direct-stream' && isCampusOrSharedIp && (
             <div className="alert-soft">
               <strong>Having trouble connecting?</strong> Networks like{' '}
               <code>{selectedAddress}</code> (campus, office, or shared Wi-Fi) often block

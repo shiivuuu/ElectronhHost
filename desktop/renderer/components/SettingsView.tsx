@@ -16,6 +16,7 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
   const [autoAdaptive, setAutoAdaptive] = useState(settings.autoAdaptiveQuality);
   const [requirePin, setRequirePin] = useState(settings.requirePin);
   const [timeoutMinutes, setTimeoutMinutes] = useState(settings.sessionTimeoutMinutes);
+  const [relayUrl, setRelayUrl] = useState(settings.relayUrl);
   const [saved, setSaved] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -27,6 +28,7 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
       autoAdaptiveQuality: autoAdaptive,
       requirePin,
       sessionTimeoutMinutes: timeoutMinutes,
+      relayUrl,
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -92,6 +94,17 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
             max={720}
             value={timeoutMinutes}
             onChange={(e) => setTimeoutMinutes(Number(e.target.value))}
+          />
+        </div>
+
+        <div className="field-group">
+          <label htmlFor="set-relay">Direct Stream Relay URL (for Internet Sharing)</label>
+          <input
+            id="set-relay"
+            type="url"
+            value={relayUrl}
+            onChange={(e) => setRelayUrl(e.target.value)}
+            placeholder="https://your-relay.example.com"
           />
         </div>
 

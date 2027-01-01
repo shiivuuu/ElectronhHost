@@ -42,15 +42,21 @@ export class SessionService {
     maxViewers?: number;
     timeoutMinutes?: number;
     requirePin?: boolean;
+    publicBaseUrl?: string;
   }): Promise<SessionInfo> {
     this.endSession();
 
     const sessionId = crypto.randomBytes(6).toString('base64url');
     const pin = crypto.randomInt(100000, 1000000).toString();
     const qrToken = crypto.randomBytes(12).toString('base64url');
-    const shortUrl = `http://${options.hostAddress}:${options.port}`;
+    const baseUrl = options.publicBaseUrl
+      ? options.publicBaseUrl.replace(/\/+$/, '')
+      : `http://${options.hostAddress}:${options.port}`;
+    const shortUrl = options.publicBaseUrl
+      ? `${baseUrl}/?session=${encodeURIComponent(sessionId)}`
+      : baseUrl;
     const localAliasUrl = `http://${os.hostname()}.local:${options.port}`;
-    const qrUrl = `${shortUrl}/?session=${encodeURIComponent(sessionId)}&qt=${encodeURIComponent(qrToken)}`;
+    const qrUrl = `${baseUrl}/?session=${encodeURIComponent(sessionId)}&qt=${encodeURIComponent(qrToken)}`;
     const qrDataUrl = await QRCode.toDataURL(qrUrl, {
       errorCorrectionLevel: 'M',
       margin: 2,

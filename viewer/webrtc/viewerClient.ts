@@ -1,6 +1,21 @@
+import { INTERNET_RTC_CONFIG, OFFLINE_RTC_CONFIG } from '@shared/constants';
 import { ManagedPeerConnection } from '@streaming/peerConnection';
 import { ReconnectManager } from '@streaming/reconnectManager';
 import type { ConnectionState, QualityProfileId, SignalingMessage } from '@shared/types';
+
+function isLocalLanHost(hostname: string): boolean {
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.local')) {
+    return true;
+  }
+  if (hostname.startsWith('192.168.') || hostname.startsWith('10.') || hostname.startsWith('169.254.')) {
+    return true;
+  }
+  if (hostname.startsWith('172.')) {
+    const second = Number(hostname.split('.')[1]);
+    return second >= 16 && second <= 31;
+  }
+  return false;
+}
 
 export interface ViewerInboundStats {
   width: number;
@@ -180,34 +195,41 @@ export class ViewerClient {
       }
     }, 12_000);
 
-    this.peer = new ManagedPeerConnection({
-      onIceCandidate: (candidate) => {
-        if (!this.viewerId) return;
-        this.send({
-          type: 'ice-candidate',
-          viewerId: this.viewerId,
-          candidate,
-        });
+    const rtcConfig = isLocalLanHost(window.location.hostname)
+      ? OFFLINE_RTC_CONFIG
+      : INTERNET_RTC_CONFIG;
+
+    this.peer = new ManagedPeerConnection(
+      {
+        onIceCandidate: (candidate) => {
+          if (!this.viewerId) return;
+          this.send({
+            type: 'ice-candidate',
+            viewerId: this.viewerId,
+            candidate,
+          });
+        },
+        onStateChange: (state) => {
+          if (state === 'Connected' && this.connectTimeoutTimer) {
+            clearTimeout(this.connectTimeoutTimer);
+            this.connectTimeoutTimer = null;
+          }
+          this.callbacks.onStateChange(state);
+          if (state === 'Disconnected' && !this.manualDisconnect) {
+            this.scheduleReconnect('Video stream disconnected');
+          }
+        },
+        onTrack: (stream) => {
+          if (this.connectTimeoutTimer) {
+            clearTimeout(this.connectTimeoutTimer);
+            this.connectTimeoutTimer = null;
+          }
+          this.callbacks.onStream(stream);
+          this.startStatsLoop();
+        },
       },
-      onStateChange: (state) => {
-        if (state === 'Connected' && this.connectTimeoutTimer) {
-          clearTimeout(this.connectTimeoutTimer);
-          this.connectTimeoutTimer = null;
-        }
-        this.callbacks.onStateChange(state);
-        if (state === 'Disconnected' && !this.manualDisconnect) {
-          this.scheduleReconnect('Video stream disconnected');
-        }
-      },
-      onTrack: (stream) => {
-        if (this.connectTimeoutTimer) {
-          clearTimeout(this.connectTimeoutTimer);
-          this.connectTimeoutTimer = null;
-        }
-        this.callbacks.onStream(stream);
-        this.startStatsLoop();
-      },
-    });
+      rtcConfig
+    );
   }
 
   private startStatsLoop(): void {

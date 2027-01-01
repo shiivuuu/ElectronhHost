@@ -18,8 +18,11 @@ export class ManagedPeerConnection {
   private closed = false;
   private videoSender: RTCRtpSender | null = null;
 
-  constructor(private readonly callbacks: PeerCallbacks) {
-    this.pc = new RTCPeerConnection(OFFLINE_RTC_CONFIG);
+  constructor(
+    private readonly callbacks: PeerCallbacks,
+    rtcConfig: RTCConfiguration = OFFLINE_RTC_CONFIG
+  ) {
+    this.pc = new RTCPeerConnection(rtcConfig);
 
     this.pc.onicecandidate = (event) => {
       if (event.candidate && !this.closed) {
