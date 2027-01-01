@@ -1,0 +1,16 @@
+name = "electronhhost"
+main = "relay/cloudflare/worker.ts"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./dist/viewer"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[durable_objects.bindings]]
+name = "RELAY_ROOM"
+class_name = "RelayRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom"]
