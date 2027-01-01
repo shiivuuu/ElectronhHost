@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 import type { ConnectionState, QualityProfileId } from '@shared/types';
 import { QUALITY_PROFILES } from '@shared/constants';
 import type { ViewerInboundStats } from '../webrtc/viewerClient';
@@ -89,7 +90,7 @@ export function VideoStage({
         <div className="stats-row">
           <span>{QUALITY_PROFILES[qualityProfile]?.label ?? qualityProfile}</span>
           <span>
-            {stats && stats.width > 0 ? `${stats.width}×${stats.height}` : 'Waiting for video'}
+            {stats && stats.width > 0 ? `${stats.width}×${stats.height}` : 'Waiting'}
           </span>
           <span>{stats ? `${stats.fps} FPS` : '-- FPS'}</span>
           <span>{stats ? `${stats.bitrateKbps} kbps` : '-- kbps'}</span>
@@ -97,11 +98,23 @@ export function VideoStage({
         </div>
 
         <div className="actions-row">
-          <button type="button" className="btn btn-secondary" onClick={toggleFullscreen}>
-            {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          <button
+            type="button"
+            className="stage-icon-btn"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          >
+            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
-          <button type="button" className="btn btn-secondary" onClick={onLeave}>
-            Leave
+          <button
+            type="button"
+            className="stage-icon-btn"
+            onClick={onLeave}
+            aria-label="Leave"
+            title="Leave"
+          >
+            <X size={16} />
           </button>
         </div>
       </div>
