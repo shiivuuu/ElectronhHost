@@ -350,10 +350,22 @@ export function ActiveSharingView({
           </div>
         )}
         {viewers.length === 0 ? (
-          <p className="muted-text">
-            No devices connected yet. Scan the QR code or open{' '}
-            <code>{session.viewerUrl}</code> on a device on the same Wi-Fi.
-          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <p className="muted-text" style={{ margin: 0 }}>
+              No devices connected yet. Scan the QR code or open{' '}
+              <code>{session.viewerUrl}</code> on a device{' '}
+              {session.mode === 'direct-stream' ? 'with internet access.' : 'on the same Wi-Fi.'}
+            </p>
+            {session.mode === 'wifi' && (
+              <div className="alert-soft">
+                <strong>Phone says &ldquo;This site can&apos;t be reached&rdquo;?</strong> Your
+                phone may be on mobile data / a different Wi-Fi, or your router/Windows Firewall
+                blocks local connections. Stop sharing and use{' '}
+                <strong>Direct Stream (Internet)</strong> (globe icon) or{' '}
+                <strong>PC Hotspot</strong>.
+              </div>
+            )}
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {viewers.map((v) => (

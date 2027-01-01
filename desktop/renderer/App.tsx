@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Globe,
   Home,
   Monitor,
   Moon,
@@ -157,10 +158,9 @@ export function App() {
             </button>
             <button
               type="button"
-              className={`rail-btn ${tab === 'share' && mode !== 'hotspot' ? 'active' : ''}`}
-              title="Share Screen"
+              className={`rail-btn ${tab === 'share' && mode !== 'hotspot' && mode !== 'direct-stream' ? 'active' : ''}`}
+              title="Share Screen (Wi-Fi)"
               onClick={() => {
-                setMode('wifi');
                 void refreshSources();
                 setTab('share');
               }}
@@ -174,6 +174,18 @@ export function App() {
               onClick={openHotspotTab}
             >
               <Wifi size={18} />
+            </button>
+            <button
+              type="button"
+              className={`rail-btn ${tab === 'share' && mode === 'direct-stream' ? 'active' : ''}`}
+              title="Direct Stream (Internet)"
+              onClick={() => {
+                setMode('direct-stream');
+                void refreshSources();
+                setTab('share');
+              }}
+            >
+              <Globe size={18} />
             </button>
             <button
               type="button"
