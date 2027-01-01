@@ -15,6 +15,7 @@ interface RelayClientEvents {
  */
 export class RelayClient {
   private ws: WebSocket | null = null;
+  private keepaliveTimer: NodeJS.Timeout | null = null;
   private relayToSessionViewer = new Map<string, string>();
   private sessionToRelayViewer = new Map<string, string>();
 
@@ -40,6 +41,11 @@ export class RelayClient {
       ws.once('open', () => {
         clearTimeout(timer);
         ws.send(JSON.stringify({ type: 'host-register', sessionId }));
+        this.keepaliveTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+          }
+        }, 25_000);
         resolve();
       });
 
@@ -153,6 +159,10 @@ export class RelayClient {
   }
 
   close(): void {
+    if (this.keepaliveTimer) {
+      clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
     if (this.ws) {
       this.ws.close();
       this.ws = null;

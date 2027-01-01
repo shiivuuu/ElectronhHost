@@ -295,9 +295,18 @@ export function VideoStage({
         setIsGestureActive(false);
       }}
     >
-      {(state === 'Reconnecting' || state === 'Disconnected' || notice) && (
+      {(state === 'Reconnecting' ||
+        state === 'Disconnected' ||
+        state === 'Connecting' ||
+        notice ||
+        (stats && stats.width === 0)) && (
         <div className="reconnect-banner" onClick={(e) => e.stopPropagation()}>
-          <span>{notice ?? `Connection state: ${state}`}</span>
+          <span>
+            {notice ??
+              (state === 'Connecting' || (stats && stats.width === 0)
+                ? 'Establishing direct video stream...'
+                : `Connection state: ${state}`)}
+          </span>
           {(state === 'Disconnected' || state === 'Error') && (
             <button type="button" className="btn btn-secondary" onClick={onRetry}>
               Retry
