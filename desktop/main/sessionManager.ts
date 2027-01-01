@@ -71,7 +71,31 @@ export class SessionManager {
     if (typeof partial.relayUrl === 'string') {
       this.settings.relayUrl = partial.relayUrl.trim();
     }
+    if (typeof partial.turnUrl === 'string') {
+      this.settings.turnUrl = partial.turnUrl.trim();
+    }
+    if (typeof partial.turnUsername === 'string') {
+      this.settings.turnUsername = partial.turnUsername.trim();
+    }
+    if (typeof partial.turnCredential === 'string') {
+      this.settings.turnCredential = partial.turnCredential.trim();
+    }
     return this.getSettings();
+  }
+
+  getDirectStreamIceServers(): RTCIceServer[] {
+    const servers: RTCIceServer[] = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+    ];
+    if (this.settings.turnUrl) {
+      servers.push({
+        urls: this.settings.turnUrl,
+        ...(this.settings.turnUsername ? { username: this.settings.turnUsername } : {}),
+        ...(this.settings.turnCredential ? { credential: this.settings.turnCredential } : {}),
+      });
+    }
+    return servers;
   }
 
   async startSession(options: {
@@ -119,7 +143,8 @@ export class SessionManager {
           onViewerLeft: (viewerId) => this.events.onViewerLeft(viewerId),
           onViewerMessage: (msg) => this.events.onSignalingMessage(msg),
         },
-        () => this.activeQualityProfile
+        () => this.activeQualityProfile,
+        () => this.getDirectStreamIceServers()
       );
       await relay.connect(relayUrl, session.sessionId);
       this.relayClient = relay;

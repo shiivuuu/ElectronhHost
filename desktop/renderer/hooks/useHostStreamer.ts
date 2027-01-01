@@ -63,6 +63,7 @@ export function useHostStreamer() {
   const qualityProfileRef = useRef<QualityProfileId>(qualityProfile);
   const autoAdaptiveRef = useRef(autoAdaptive);
   const modeRef = useRef<ConnectionMode>('wifi');
+  const turnConfigRef = useRef<RTCIceServer | undefined>(undefined);
   const systemAudioStatusRef = useRef(systemAudioStatus);
   const hostMicStatusRef = useRef(hostMicStatus);
   const viewerMicAllowedRef = useRef(viewerMicAllowed);
@@ -173,12 +174,14 @@ export function useHostStreamer() {
       qualityProfile: QualityProfileId;
       autoAdaptive: boolean;
       relayUrl?: string;
+      turnConfig?: RTCIceServer;
     }) => {
       setError(null);
       setHostState('Creating session');
       setQualityProfile(params.qualityProfile);
       setAutoAdaptive(params.autoAdaptive);
       modeRef.current = params.mode;
+      turnConfigRef.current = params.turnConfig;
 
       try {
         await window.desktopApi.selectCaptureSource(params.sourceId);
@@ -432,8 +435,15 @@ export function useHostStreamer() {
         autoAdaptiveRef.current
       );
 
-      const rtcConfig =
-        modeRef.current === 'direct-stream' ? INTERNET_RTC_CONFIG : OFFLINE_RTC_CONFIG;
+      const rtcConfig: RTCConfiguration =
+        modeRef.current === 'direct-stream'
+          ? turnConfigRef.current
+            ? {
+                ...INTERNET_RTC_CONFIG,
+                iceServers: [...(INTERNET_RTC_CONFIG.iceServers ?? []), turnConfigRef.current],
+              }
+            : INTERNET_RTC_CONFIG
+          : OFFLINE_RTC_CONFIG;
 
       const peer = new ManagedPeerConnection(
         {

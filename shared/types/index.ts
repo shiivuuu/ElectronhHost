@@ -112,6 +112,9 @@ export interface HostSettings {
   requirePin: boolean;
   sessionTimeoutMinutes: number;
   relayUrl: string;
+  turnUrl: string;
+  turnUsername: string;
+  turnCredential: string;
 }
 
 // WebSocket Signaling Protocol
@@ -129,6 +132,7 @@ export type SignalingMessage =
       viewerId: string;
       sessionId: string;
       qualityProfile: QualityProfileId;
+      iceServers?: RTCIceServer[];
     }
   | {
       type: 'auth-error';

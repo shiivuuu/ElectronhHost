@@ -72,6 +72,7 @@ export class ViewerClient {
   private micSender: RTCRtpSender | null = null;
   private micStatus: AudioSourceStatus = 'muted';
   private micMonitor = new AudioLevelMonitor();
+  private remoteIceServers: RTCIceServer[] | null = null;
 
   constructor(private readonly callbacks: ViewerClientCallbacks) {}
 
@@ -275,6 +276,7 @@ export class ViewerClient {
     switch (msg.type) {
       case 'auth-ok': {
         this.viewerId = msg.viewerId;
+        this.remoteIceServers = msg.iceServers ?? null;
         this.reconnect.reset();
         this.callbacks.onQualityProfile(msg.qualityProfile);
         this.setupPeer();
@@ -363,15 +365,19 @@ export class ViewerClient {
       if (this.peer && this.peer.pc.connectionState !== 'connected') {
         this.callbacks.onStateChange('Disconnected');
         this.callbacks.onError(
-          'Connection timed out. Make sure both devices are on the same Wi-Fi, or ask the host to switch to "This PC\'s Hotspot".',
+          isLocalLanHost(window.location.hostname)
+            ? 'Connection timed out. Make sure both devices are on the same Wi-Fi, or ask the host to switch to "PC Hotspot".'
+            : 'Direct P2P video was blocked by mobile/router NAT. Add a free TURN server in host Preferences for cross-network streaming.',
           true
         );
       }
     }, 12_000);
 
-    const rtcConfig = isLocalLanHost(window.location.hostname)
+    const rtcConfig: RTCConfiguration = isLocalLanHost(window.location.hostname)
       ? OFFLINE_RTC_CONFIG
-      : INTERNET_RTC_CONFIG;
+      : this.remoteIceServers && this.remoteIceServers.length > 0
+        ? { ...INTERNET_RTC_CONFIG, iceServers: this.remoteIceServers }
+        : INTERNET_RTC_CONFIG;
 
     this.peer = new ManagedPeerConnection(
       {
@@ -394,10 +400,6 @@ export class ViewerClient {
           }
         },
         onTrack: (stream, receiver) => {
-          if (this.connectTimeoutTimer) {
-            clearTimeout(this.connectTimeoutTimer);
-            this.connectTimeoutTimer = null;
-          }
           if (receiver) {
             const rx = receiver as RTCRtpReceiver & {
               playoutDelayHint?: number;

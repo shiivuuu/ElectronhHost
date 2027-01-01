@@ -66,6 +66,9 @@ export const DEFAULT_HOST_SETTINGS: HostSettings = {
   requirePin: true,
   sessionTimeoutMinutes: DEFAULT_SESSION_TIMEOUT_MINUTES,
   relayUrl: 'https://electronhhost.shivamm-30yadav.workers.dev',
+  turnUrl: '',
+  turnUsername: '',
+  turnCredential: '',
 };
 
 /**

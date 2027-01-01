@@ -17,6 +17,9 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
   const [requirePin, setRequirePin] = useState(settings.requirePin);
   const [timeoutMinutes, setTimeoutMinutes] = useState(settings.sessionTimeoutMinutes);
   const [relayUrl, setRelayUrl] = useState(settings.relayUrl);
+  const [turnUrl, setTurnUrl] = useState(settings.turnUrl);
+  const [turnUsername, setTurnUsername] = useState(settings.turnUsername);
+  const [turnCredential, setTurnCredential] = useState(settings.turnCredential);
   const [saved, setSaved] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -29,6 +32,9 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
       requirePin,
       sessionTimeoutMinutes: timeoutMinutes,
       relayUrl,
+      turnUrl,
+      turnUsername,
+      turnCredential,
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -106,6 +112,40 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
             onChange={(e) => setRelayUrl(e.target.value)}
             placeholder="https://your-relay.example.com"
           />
+        </div>
+
+        <div className="field-group">
+          <label htmlFor="set-turn-url">TURN Server URL (Optional — fixes mobile/CGNAT black screen)</label>
+          <input
+            id="set-turn-url"
+            type="text"
+            value={turnUrl}
+            onChange={(e) => setTurnUrl(e.target.value)}
+            placeholder="turn:turn.cloudflare.com:3478?transport=udp"
+          />
+        </div>
+
+        <div className="grid-2">
+          <div className="field-group">
+            <label htmlFor="set-turn-user">TURN Username</label>
+            <input
+              id="set-turn-user"
+              type="text"
+              value={turnUsername}
+              onChange={(e) => setTurnUsername(e.target.value)}
+              placeholder="Optional"
+            />
+          </div>
+          <div className="field-group">
+            <label htmlFor="set-turn-cred">TURN Credential</label>
+            <input
+              id="set-turn-cred"
+              type="password"
+              value={turnCredential}
+              onChange={(e) => setTurnCredential(e.target.value)}
+              placeholder="Optional"
+            />
+          </div>
         </div>
 
         <div className="field-group">

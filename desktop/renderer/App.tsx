@@ -78,13 +78,20 @@ export function App() {
   }, [refreshNetwork, refreshSources]);
 
   const handleStart = async () => {
-    await streamer.startSharing({
+      await streamer.startSharing({
       sourceId: selectedSourceId,
       interfaceAddress: selectedAddress,
       mode,
       qualityProfile: initialQuality,
       autoAdaptive: settings.autoAdaptiveQuality,
       relayUrl: settings.relayUrl,
+      turnConfig: settings.turnUrl
+        ? {
+            urls: settings.turnUrl,
+            ...(settings.turnUsername ? { username: settings.turnUsername } : {}),
+            ...(settings.turnCredential ? { credential: settings.turnCredential } : {}),
+          }
+        : undefined,
     });
     setTab('share');
   };

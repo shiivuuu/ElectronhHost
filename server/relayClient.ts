@@ -21,7 +21,8 @@ export class RelayClient {
   constructor(
     private readonly sessionService: SessionService,
     private readonly events: RelayClientEvents,
-    private readonly getDefaultQualityProfile: () => QualityProfileId
+    private readonly getDefaultQualityProfile: () => QualityProfileId,
+    private readonly getIceServers?: () => RTCIceServer[]
   ) {}
 
   async connect(relayHttpOrWsUrl: string, sessionId: string): Promise<void> {
@@ -108,11 +109,13 @@ export class RelayClient {
         const session = this.sessionService.getSession();
         if (!viewer || !session) return;
 
+        const iceServers = this.getIceServers?.();
         this.sendRaw(relayViewerId, {
           type: 'auth-ok',
           viewerId: viewer.viewerId,
           sessionId: session.sessionId,
           qualityProfile: viewer.qualityProfile,
+          ...(iceServers && iceServers.length > 0 ? { iceServers } : {}),
         });
         this.events.onViewerJoined(viewer);
         return;
