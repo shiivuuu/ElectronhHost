@@ -3,11 +3,9 @@ import {
   Home,
   Monitor,
   Moon,
-  Plus,
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Sun,
   Wifi,
 } from 'lucide-react';
@@ -31,7 +29,6 @@ export function App() {
   const [tab, setTab] = useState<NavTab>('dashboard');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [searchQuery, setSearchQuery] = useState('');
-  const [now, setNow] = useState(() => new Date());
   const [connectivity, setConnectivity] = useState<ConnectivityStatus | null>(null);
   const [internetAvailable, setInternetAvailable] = useState<boolean | null>(null);
   const [sources, setSources] = useState<CaptureSource[]>([]);
@@ -46,11 +43,6 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
 
   const refreshNetwork = useCallback(async () => {
     const status = await window.desktopApi.getInterfaces();
@@ -111,18 +103,6 @@ export function App() {
   const filteredSources = searchQuery.trim()
     ? sources.filter((s) => s.name.toLowerCase().includes(searchQuery.toLowerCase()))
     : sources;
-
-  const qualityPercent =
-    initialQuality === 'balanced' ? 92 : initialQuality === 'text-clarity' ? 80 : 55;
-  const ringCircumference = 2 * Math.PI * 42;
-  const ringOffset = ringCircumference - (qualityPercent / 100) * ringCircumference;
-
-  const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const dateString = now.toLocaleDateString([], {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
 
   return (
     <div className="app-viewport">
@@ -197,6 +177,7 @@ export function App() {
               className={`rail-btn ${tab === 'share' && mode !== 'hotspot' ? 'active' : ''}`}
               title="Share Screen"
               onClick={() => {
+                setMode('wifi');
                 void refreshSources();
                 setTab('share');
               }}
@@ -206,7 +187,7 @@ export function App() {
             <button
               type="button"
               className={`rail-btn ${tab === 'share' && mode === 'hotspot' ? 'active' : ''}`}
-              title="PC Hotspot Mode"
+              title="PC Hotspot"
               onClick={openHotspotTab}
             >
               <Wifi size={18} />
@@ -226,171 +207,111 @@ export function App() {
 
             {tab === 'dashboard' && (
               <div className="panel-animate">
-                {/* Top Bento Row */}
-                <div className="bento-grid-top">
-                  <div className="bento-card">
-                    <div className="muted-text" style={{ marginBottom: 10 }}>
-                      {dateString}
-                    </div>
-                    <div className="row-between">
-                      <div className="big-stat">{timeString}</div>
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontWeight: 700, fontSize: 14 }}>
-                          {selectedAddress || 'No Wi-Fi'}
-                        </div>
-                        <div className="muted-text">
-                          {internetAvailable ? 'Internet Online' : 'Offline Mode Ready'}
-                        </div>
-                      </div>
-                    </div>
+                <div className="page-header">
+                  <div>
+                    <h1>Welcome to Electron host</h1>
+                    <p className="muted-text">
+                      Share your screen to any phone or computer nearby — no internet needed.
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      void refreshSources();
+                      setTab('share');
+                    }}
+                  >
+                    {streamer.session ? 'Open Live Session' : 'Share Screen'}
+                  </button>
+                </div>
 
+                {/* Real Status Row */}
+                <div className="grid-3" style={{ marginBottom: 16 }}>
                   <div className="bento-card">
                     <div className="card-title-row">
                       <div className="icon-badge blue">
                         <Wifi size={15} />
                       </div>
-                      <h2 className="card-heading">Local Wi-Fi</h2>
+                      <h2 className="card-heading">Local Network</h2>
                     </div>
-                    <div className="row-between">
-                      <svg width="56" height="56" viewBox="0 0 60 60">
-                        <circle
-                          cx="30"
-                          cy="30"
-                          r="22"
-                          fill="none"
-                          stroke="rgba(148,163,184,0.22)"
-                          strokeWidth="6"
-                        />
-                        <circle
-                          cx="30"
-                          cy="30"
-                          r="22"
-                          fill="none"
-                          stroke="#3b82f6"
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                          strokeDasharray={2 * Math.PI * 22}
-                          strokeDashoffset={
-                            connectivity?.localNetworkAvailable
-                              ? 2 * Math.PI * 22 * 0.15
-                              : 2 * Math.PI * 22 * 0.85
-                          }
-                          transform="rotate(-90 30 30)"
-                          style={{ transition: 'stroke-dashoffset 0.6s var(--ease-apple)' }}
-                        />
-                      </svg>
-                      <div className="big-stat" style={{ fontSize: 24 }}>
-                        {connectivity?.localNetworkAvailable ? 'Ready' : 'Off'}
-                      </div>
+                    <div className="big-stat" style={{ fontSize: 24, marginBottom: 4 }}>
+                      {connectivity?.localNetworkAvailable ? 'Ready' : 'Not Connected'}
+                    </div>
+                    <div className="muted-text">
+                      {selectedAddress
+                        ? `Address: ${selectedAddress}`
+                        : 'Connect to Wi-Fi or Hotspot'}
                     </div>
                   </div>
 
                   <div className="bento-card">
                     <div className="card-title-row">
                       <div className="icon-badge">
-                        <Sparkles size={15} />
+                        <ShieldCheck size={15} />
+                      </div>
+                      <h2 className="card-heading">Internet</h2>
+                    </div>
+                    <div className="big-stat" style={{ fontSize: 24, marginBottom: 4 }}>
+                      {internetAvailable ? 'Online' : 'Offline'}
+                    </div>
+                    <div className="muted-text">Not required for local screen sharing</div>
+                  </div>
+
+                  <div className="bento-card">
+                    <div className="card-title-row">
+                      <div className="icon-badge blue">
+                        <Monitor size={15} />
                       </div>
                       <h2 className="card-heading">Connected Devices</h2>
                     </div>
-                    <div className="row-between">
-                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 7, height: 42 }}>
-                        {[18, 28, 22, 36, 26, 32].map((h, idx) => (
-                          <div
-                            key={idx}
-                            style={{
-                              width: 9,
-                              height: h,
-                              borderRadius: 999,
-                              background:
-                                idx === 3 && streamer.viewers.length > 0
-                                  ? 'linear-gradient(180deg, #fbbf24, #f59e0b)'
-                                  : 'rgba(148, 163, 184, 0.28)',
-                              transition: 'all 0.35s var(--ease-apple)',
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <div className="big-stat">
-                        {streamer.viewers.length}
-                        <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--muted)' }}>
-                          /{settings.maxViewers}
-                        </span>
-                      </div>
+                    <div className="big-stat" style={{ fontSize: 24, marginBottom: 4 }}>
+                      {streamer.viewers.length} / {settings.maxViewers}
+                    </div>
+                    <div className="muted-text">
+                      {streamer.session ? 'Sharing Live' : 'Standby'}
                     </div>
                   </div>
                 </div>
 
-                {/* Main Bento Row */}
-                <div className="bento-grid-main">
-                  <div className="grid-2" style={{ gap: 12 }}>
-                    <button
-                      type="button"
-                      className="bento-card"
-                      style={{ textAlign: 'left', cursor: 'pointer', border: '1px solid var(--card-border)' }}
-                      onClick={() => {
-                        setMode('wifi');
-                        void refreshSources();
-                        setTab('share');
-                      }}
-                    >
-                      <div className="icon-badge blue" style={{ marginBottom: 14 }}>
-                        <Wifi size={15} />
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
-                        Same Wi-Fi
-                      </div>
-                      <div className="muted-text">Share to devices on your Wi-Fi</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="bento-card"
-                      style={{ textAlign: 'left', cursor: 'pointer', border: '1px solid var(--card-border)' }}
-                      onClick={openHotspotTab}
-                    >
-                      <div className="icon-badge" style={{ marginBottom: 14 }}>
-                        <Sparkles size={15} />
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
-                        PC Hotspot
-                      </div>
-                      <div className="muted-text">Direct connection without router</div>
-                    </button>
-
-                    <div className="bento-card">
-                      <div className="icon-badge" style={{ marginBottom: 14 }}>
-                        <ShieldCheck size={15} />
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
-                        PIN Lock
-                      </div>
-                      <div className="muted-text">
-                        {settings.requirePin ? '6-digit code active' : 'PIN disabled'}
-                      </div>
-                    </div>
-
-                    <div className="bento-card">
-                      <div className="icon-badge blue" style={{ marginBottom: 14 }}>
-                        <Monitor size={15} />
-                      </div>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
-                        {sources.length} Sources
-                      </div>
-                      <div className="muted-text">Screens &amp; open apps ready</div>
-                    </div>
-                  </div>
-
-                  {/* Picture Quality Ring Card */}
+                {/* Action & Quality Row */}
+                <div className="grid-2">
                   <div className="bento-card">
-                    <div className="card-title-row">
-                      <div className="icon-badge">
-                        <Sun size={15} />
-                      </div>
-                      <h2 className="card-heading">Picture Quality</h2>
+                    <h2 className="card-heading" style={{ marginBottom: 12 }}>
+                      Quick Start
+                    </h2>
+
+                    <div className="muted-text" style={{ marginBottom: 10 }}>
+                      Choose how devices will connect:
+                    </div>
+                    <div className="seg-pills" style={{ marginBottom: 16 }}>
+                      <button
+                        type="button"
+                        className={`seg-pill ${mode === 'wifi' ? 'active' : ''}`}
+                        onClick={() => setMode('wifi')}
+                      >
+                        Same Wi-Fi
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-pill ${mode === 'hotspot' ? 'active' : ''}`}
+                        onClick={() => setMode('hotspot')}
+                      >
+                        PC Hotspot
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-pill ${mode === 'ethernet' ? 'active' : ''}`}
+                        onClick={() => setMode('ethernet')}
+                      >
+                        Network Cable
+                      </button>
                     </div>
 
-                    <div className="seg-pills">
+                    <div className="muted-text" style={{ marginBottom: 10 }}>
+                      Picture quality:
+                    </div>
+                    <div className="seg-pills" style={{ marginBottom: 18 }}>
                       {(Object.keys(QUALITY_PROFILES) as QualityProfileId[]).map((pid) => (
                         <button
                           key={pid}
@@ -403,99 +324,60 @@ export function App() {
                       ))}
                     </div>
 
-                    <div style={{ display: 'grid', placeItems: 'center', margin: '10px 0' }}>
-                      <svg width="116" height="116" viewBox="0 0 110 110">
-                        <circle
-                          cx="55"
-                          cy="55"
-                          r="42"
-                          fill="none"
-                          stroke="rgba(148,163,184,0.2)"
-                          strokeWidth="10"
-                        />
-                        <circle
-                          cx="55"
-                          cy="55"
-                          r="42"
-                          fill="none"
-                          stroke="#f59e0b"
-                          strokeWidth="10"
-                          strokeLinecap="round"
-                          strokeDasharray={ringCircumference}
-                          strokeDashoffset={ringOffset}
-                          transform="rotate(-90 55 55)"
-                          style={{ transition: 'stroke-dashoffset 0.5s var(--ease-apple)' }}
-                        />
-                        <text
-                          x="55"
-                          y="53"
-                          textAnchor="middle"
-                          fill="currentColor"
-                          fontSize="20"
-                          fontWeight="800"
-                        >
-                          {qualityPercent}%
-                        </text>
-                        <text
-                          x="55"
-                          y="70"
-                          textAnchor="middle"
-                          fill="var(--muted)"
-                          fontSize="10"
-                        >
-                          Clarity
-                        </text>
-                      </svg>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ width: '100%' }}
+                      onClick={() => {
+                        void refreshSources();
+                        setTab('share');
+                      }}
+                    >
+                      {streamer.session ? 'Open Live Session' : 'Choose Screen & Share'}
+                    </button>
                   </div>
 
-                  {/* Quick Start Card */}
                   <div
                     className="bento-card"
-                    style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                    }}
                   >
                     <div>
-                      <div className="card-title-row">
-                        <div className="icon-badge blue">
-                          <Monitor size={15} />
+                      <h2 className="card-heading" style={{ marginBottom: 12 }}>
+                        How Other Devices Join
+                      </h2>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div className="viewer-row">
+                          <span>
+                            <strong>1.</strong> Connect your phone or laptop to the same Wi-Fi (or
+                            this PC&apos;s Hotspot).
+                          </span>
                         </div>
-                        <h2 className="card-heading">Quick Share</h2>
+                        <div className="viewer-row">
+                          <span>
+                            <strong>2.</strong> Scan the QR code or open the short link shown after
+                            you start sharing.
+                          </span>
+                        </div>
+                        <div className="viewer-row">
+                          <span>
+                            <strong>3.</strong> Enter the 6-digit code to start watching.
+                          </span>
+                        </div>
                       </div>
-                      <p className="muted-text" style={{ marginBottom: 16 }}>
-                        Start sharing your screen to any Android phone or laptop nearby using a QR
-                        code or short link.
-                      </p>
                     </div>
 
-                    <div>
-                      <div
-                        className="bento-card"
-                        style={{
-                          padding: '12px 14px',
-                          marginBottom: 14,
-                          borderRadius: 16,
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, fontSize: 13 }}>
-                          {streamer.session ? 'Session Active' : 'Ready to Share'}
-                        </div>
-                        <div className="muted-text">
-                          {streamer.session
-                            ? `Link: ${streamer.session.viewerUrl}`
-                            : QUALITY_PROFILES[initialQuality].description}
-                        </div>
-                      </div>
-
+                    <div style={{ marginTop: 14 }}>
                       <button
                         type="button"
-                        className="btn btn-primary"
+                        className="btn btn-soft"
                         style={{ width: '100%' }}
-                        onClick={() => {
-                          void refreshSources();
-                          setTab('share');
-                        }}
+                        onClick={() => setTab('settings')}
                       >
-                        {streamer.session ? 'Open Live Session' : 'Choose Screen & Share'}
+                        Open Preferences
                       </button>
                     </div>
                   </div>
@@ -540,56 +422,6 @@ export function App() {
               <SettingsView settings={settings} onSave={handleSaveSettings} />
             )}
           </main>
-        </div>
-
-        {/* Bottom Floating Pill Dock */}
-        <div className="bottom-dock-wrap">
-          <nav className="bottom-dock" aria-label="Quick navigation">
-            <button
-              type="button"
-              className={`dock-pill ${tab === 'dashboard' ? 'active' : ''}`}
-              onClick={() => setTab('dashboard')}
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              className={`dock-pill ${tab === 'share' && mode !== 'hotspot' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('wifi');
-                void refreshSources();
-                setTab('share');
-              }}
-            >
-              {streamer.session ? 'Live Session' : 'Share Screen'}
-            </button>
-            <button
-              type="button"
-              className={`dock-pill ${tab === 'share' && mode === 'hotspot' ? 'active' : ''}`}
-              onClick={openHotspotTab}
-            >
-              Hotspot
-            </button>
-            <button
-              type="button"
-              className={`dock-pill ${tab === 'settings' ? 'active' : ''}`}
-              onClick={() => setTab('settings')}
-            >
-              Preferences
-            </button>
-          </nav>
-
-          <button
-            type="button"
-            className="dock-plus"
-            title="Start Sharing"
-            onClick={() => {
-              void refreshSources();
-              setTab('share');
-            }}
-          >
-            <Plus size={18} />
-          </button>
         </div>
       </div>
     </div>
