@@ -68,11 +68,11 @@ export function ActiveSharingView({
   };
 
   return (
-    <div>
+    <div className="panel-animate">
       <div className="page-header">
         <div>
           <h1>You&apos;re Sharing Your Screen</h1>
-          <p className="page-subtitle">
+          <p className="muted-text">
             Scan the QR code with your phone, or open one of the short links below in any browser.
           </p>
         </div>
@@ -81,33 +81,33 @@ export function ActiveSharingView({
         </button>
       </div>
 
-      <div className="grid-3">
-        <div className="glass-card">
-          <div className="metric-label">Connected Devices</div>
-          <div className="metric-value">
+      <div className="grid-3" style={{ marginBottom: 16 }}>
+        <div className="bento-card">
+          <div className="muted-text">Connected Devices</div>
+          <div className="big-stat" style={{ margin: '6px 0' }}>
             {viewers.length} / {session.maxViewers}
           </div>
-          <div className="metric-sub">
+          <div className="muted-text">
             {session.mode === 'hotspot' ? 'PC Hotspot' : 'Local Wi-Fi'}
           </div>
         </div>
-        <div className="glass-card">
-          <div className="metric-label">Picture Size &amp; Smoothness</div>
-          <div className="metric-value">
+        <div className="bento-card">
+          <div className="muted-text">Picture Size &amp; Smoothness</div>
+          <div className="big-stat" style={{ margin: '6px 0' }}>
             {primaryStats && primaryStats.width > 0
               ? `${primaryStats.width}×${primaryStats.height}`
               : 'Ready'}
           </div>
-          <div className="metric-sub">
+          <div className="muted-text">
             {primaryStats ? `${primaryStats.fps} frames/sec` : 'Waiting for a device to join'}
           </div>
         </div>
-        <div className="glass-card">
-          <div className="metric-label">Connection Speed</div>
-          <div className="metric-value">
+        <div className="bento-card">
+          <div className="muted-text">Connection Speed</div>
+          <div className="big-stat" style={{ margin: '6px 0' }}>
             {primaryStats ? `${primaryStats.bitrateKbps} kbps` : '--'}
           </div>
-          <div className="metric-sub">
+          <div className="muted-text">
             {primaryStats
               ? `Loss ${primaryStats.packetLossPct}% • Delay ${primaryStats.rttMs} ms`
               : QUALITY_PROFILES[qualityProfile].label}
@@ -116,9 +116,11 @@ export function ActiveSharingView({
       </div>
 
       <div className="grid-2">
-        <div className="glass-card">
-          <h2>How to Join on Your Phone or Laptop</h2>
-          <div className="qr-surface" style={{ marginBottom: 16 }}>
+        <div className="bento-card">
+          <h2 className="card-heading" style={{ marginBottom: 12 }}>
+            How to Join on Your Phone or Laptop
+          </h2>
+          <div className="qr-surface" style={{ marginBottom: 14 }}>
             <img src={session.qrDataUrl} alt="Scan QR Code to Join" />
             <strong>1. Point your phone camera here</strong>
           </div>
@@ -131,7 +133,7 @@ export function ActiveSharingView({
               </span>
               <button
                 type="button"
-                className="btn btn-glass btn-sm"
+                className="btn btn-soft btn-sm"
                 onClick={() => void copyText(session.viewerUrl, 'url')}
               >
                 {copiedUrl ? 'Copied!' : 'Copy'}
@@ -142,12 +144,14 @@ export function ActiveSharingView({
           <div className="field-group">
             <label>Friendly PC name link (laptops &amp; newer phones)</label>
             <div className="link-pill">
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', color: '#94a3b8' }}>
+              <span
+                style={{ overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--muted)' }}
+              >
                 {session.localAliasUrl}
               </span>
               <button
                 type="button"
-                className="btn btn-glass btn-sm"
+                className="btn btn-soft btn-sm"
                 onClick={() => void copyText(session.localAliasUrl, 'alias')}
               >
                 {copiedAlias ? 'Copied!' : 'Copy'}
@@ -161,14 +165,18 @@ export function ActiveSharingView({
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="glass-card">
-            <h2>Screen Preview</h2>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="bento-card">
+            <h2 className="card-heading" style={{ marginBottom: 12 }}>
+              Screen Preview
+            </h2>
             <video ref={previewRef} className="preview-video" autoPlay playsInline muted />
           </div>
 
-          <div className="glass-card">
-            <h2>Picture Quality</h2>
+          <div className="bento-card">
+            <h2 className="card-heading" style={{ marginBottom: 12 }}>
+              Picture Quality
+            </h2>
             <div className="field-group">
               <label htmlFor="active-quality">Current Quality</label>
               <select
@@ -195,10 +203,12 @@ export function ActiveSharingView({
         </div>
       </div>
 
-      <div className="glass-card" style={{ marginTop: 20 }}>
-        <h2>Connected Devices ({viewers.length})</h2>
+      <div className="bento-card" style={{ marginTop: 16 }}>
+        <h2 className="card-heading" style={{ marginBottom: 12 }}>
+          Connected Devices ({viewers.length})
+        </h2>
         {stalledHint && (
-          <div className="glass-alert-info" style={{ marginBottom: 14 }}>
+          <div className="alert-soft" style={{ marginBottom: 14 }}>
             <strong>Device joined, but video is blocked:</strong> Your Wi-Fi network (especially{' '}
             <code>10.x.x.x</code> campus/public Wi-Fi) or Windows Firewall is blocking direct
             video. Stop sharing and switch to <strong>This PC&apos;s Hotspot</strong>, or allow
@@ -206,7 +216,7 @@ export function ActiveSharingView({
           </div>
         )}
         {viewers.length === 0 ? (
-          <p className="page-subtitle">
+          <p className="muted-text">
             No devices connected yet. Scan the QR code or open{' '}
             <code>{session.viewerUrl}</code> on a device on the same Wi-Fi.
           </p>
@@ -218,7 +228,7 @@ export function ActiveSharingView({
                   <div>
                     <strong>{v.remoteAddress.replace(/^::ffff:/, '')}</strong> — {v.state}
                   </div>
-                  <div className="metric-sub">
+                  <div className="muted-text">
                     {QUALITY_PROFILES[v.qualityProfile]?.label ?? v.qualityProfile}
                     {v.stats
                       ? ` • ${v.stats.width}×${v.stats.height} @ ${v.stats.fps}fps • ${v.stats.bitrateKbps} kbps`
@@ -227,7 +237,7 @@ export function ActiveSharingView({
                 </div>
                 <button
                   type="button"
-                  className="btn btn-glass btn-sm"
+                  className="btn btn-soft btn-sm"
                   onClick={() => onKickViewer(v.viewerId)}
                 >
                   Remove

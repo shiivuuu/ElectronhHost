@@ -46,11 +46,11 @@ export function StartSharingView({
   const isCampusOrSharedIp = selectedAddress.startsWith('10.');
 
   return (
-    <div>
+    <div className="panel-animate">
       <div className="page-header">
         <div>
           <h1>Share Your Screen</h1>
-          <p className="page-subtitle">
+          <p className="muted-text">
             Pick what you want to share and how your phone or other laptop will connect.
           </p>
         </div>
@@ -64,11 +64,11 @@ export function StartSharingView({
         </button>
       </div>
 
-      <div className="grid-2" style={{ marginBottom: 20 }}>
-        <div className="glass-card">
-          <div className="row-between" style={{ marginBottom: 14 }}>
-            <h2 style={{ margin: 0 }}>How to Connect</h2>
-            <button type="button" className="btn btn-glass btn-sm" onClick={onRefreshNetwork}>
+      <div className="grid-2" style={{ marginBottom: 16 }}>
+        <div className="bento-card">
+          <div className="row-between" style={{ marginBottom: 12 }}>
+            <h2 className="card-heading">How to Connect</h2>
+            <button type="button" className="btn btn-soft btn-sm" onClick={onRefreshNetwork}>
               Refresh
             </button>
           </div>
@@ -91,7 +91,10 @@ export function StartSharingView({
             </select>
           </div>
 
-          <div className="field-group" style={{ marginBottom: mode === 'hotspot' || isCampusOrSharedIp ? 14 : 0 }}>
+          <div
+            className="field-group"
+            style={{ marginBottom: mode === 'hotspot' || isCampusOrSharedIp ? 12 : 0 }}
+          >
             <label htmlFor="net-iface">Network Address</label>
             <select
               id="net-iface"
@@ -113,14 +116,14 @@ export function StartSharingView({
           </div>
 
           {mode === 'hotspot' && (
-            <div className="glass-alert-info">
+            <div className="alert-soft">
               <strong>Using This PC&apos;s Hotspot:</strong> Turn on Windows Mobile Hotspot,
               connect your phone to it, then click <strong>Refresh</strong> above and choose the{' '}
               <code>192.168.137.x</code> hotspot network.
               <div style={{ marginTop: 10 }}>
                 <button
                   type="button"
-                  className="btn btn-glass btn-sm"
+                  className="btn btn-soft btn-sm"
                   onClick={onOpenHotspotSettings}
                 >
                   Open Hotspot Settings
@@ -130,7 +133,7 @@ export function StartSharingView({
           )}
 
           {mode !== 'hotspot' && isCampusOrSharedIp && (
-            <div className="glass-alert-info">
+            <div className="alert-soft">
               <strong>Having trouble connecting?</strong> Networks like{' '}
               <code>{selectedAddress}</code> (campus, office, or shared Wi-Fi) often block
               device-to-device video. If your phone stalls, switch to{' '}
@@ -139,8 +142,10 @@ export function StartSharingView({
           )}
         </div>
 
-        <div className="glass-card">
-          <h2>Picture Quality</h2>
+        <div className="bento-card">
+          <h2 className="card-heading" style={{ marginBottom: 12 }}>
+            Picture Quality
+          </h2>
           <div className="field-group">
             <label htmlFor="quality-select">Choose Quality</label>
             <select
@@ -155,17 +160,17 @@ export function StartSharingView({
               ))}
             </select>
           </div>
-          <p className="page-subtitle">
-            Quality adjusts automatically if your Wi-Fi slows down, keeping text crisp and easy
+          <p className="muted-text">
+            Quality adjusts automatically if your Wi-Fi slows down, keeping text sharp and easy
             to read.
           </p>
         </div>
       </div>
 
-      <div className="glass-card" style={{ marginBottom: 20 }}>
-        <div className="row-between" style={{ marginBottom: 14 }}>
-          <h2 style={{ margin: 0 }}>Your Screens ({screens.length})</h2>
-          <button type="button" className="btn btn-glass btn-sm" onClick={onRefreshSources}>
+      <div className="bento-card" style={{ marginBottom: 16 }}>
+        <div className="row-between" style={{ marginBottom: 12 }}>
+          <h2 className="card-heading">Your Screens ({screens.length})</h2>
+          <button type="button" className="btn btn-soft btn-sm" onClick={onRefreshSources}>
             Refresh
           </button>
         </div>
@@ -186,8 +191,10 @@ export function StartSharingView({
         </div>
       </div>
 
-      <div className="glass-card">
-        <h2>Open Apps ({windows.length})</h2>
+      <div className="bento-card">
+        <h2 className="card-heading" style={{ marginBottom: 12 }}>
+          Open Apps ({windows.length})
+        </h2>
         <div className="source-grid">
           {windows.map((src) => (
             <button

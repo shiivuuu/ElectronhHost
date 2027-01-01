@@ -33,17 +33,17 @@ export function SettingsView({ settings, onSave }: SettingsViewProps) {
   };
 
   return (
-    <div>
+    <div className="panel-animate">
       <div className="page-header">
         <div>
           <h1>Preferences</h1>
-          <p className="page-subtitle">
+          <p className="muted-text">
             Customize connection, security, and default picture quality.
           </p>
         </div>
       </div>
 
-      <form className="glass-card" style={{ maxWidth: 560 }} onSubmit={handleSubmit}>
+      <form className="bento-card" style={{ maxWidth: 560 }} onSubmit={handleSubmit}>
         <div className="field-group">
           <label htmlFor="set-port">Connection Port (default 8080)</label>
           <input
