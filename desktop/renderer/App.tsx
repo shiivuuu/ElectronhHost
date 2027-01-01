@@ -3,7 +3,6 @@ import {
   Home,
   Monitor,
   Moon,
-  Search,
   Settings,
   ShieldCheck,
   Sun,
@@ -28,7 +27,6 @@ type NavTab = 'dashboard' | 'share' | 'settings';
 export function App() {
   const [tab, setTab] = useState<NavTab>('dashboard');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [searchQuery, setSearchQuery] = useState('');
   const [connectivity, setConnectivity] = useState<ConnectivityStatus | null>(null);
   const [internetAvailable, setInternetAvailable] = useState<boolean | null>(null);
   const [sources, setSources] = useState<CaptureSource[]>([]);
@@ -100,10 +98,6 @@ export function App() {
     setTab('share');
   };
 
-  const filteredSources = searchQuery.trim()
-    ? sources.filter((s) => s.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : sources;
-
   return (
     <div className="app-viewport">
       <div className="glass-shell">
@@ -115,21 +109,6 @@ export function App() {
               <div className="brand-name">Electron host</div>
               <div className="brand-sub">Offline Screen Sharing</div>
             </div>
-          </div>
-
-          <div className="search-pill">
-            <Search size={15} color="var(--muted)" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                if (e.target.value && tab === 'dashboard') {
-                  setTab('share');
-                }
-              }}
-              placeholder="Search screens or open apps..."
-            />
           </div>
 
           <div className="header-actions">
@@ -400,7 +379,7 @@ export function App() {
                 />
               ) : (
                 <StartSharingView
-                  sources={filteredSources}
+                  sources={sources}
                   selectedSourceId={selectedSourceId}
                   onSelectSource={setSelectedSourceId}
                   onRefreshSources={() => void refreshSources()}
