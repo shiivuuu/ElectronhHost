@@ -21,9 +21,39 @@ describe('SessionService', () => {
 
     expect(s1.sessionId.length).toBeGreaterThanOrEqual(8);
     expect(s1.pin).toMatch(/^\d{6}$/);
+    expect(s1.qrToken.length).toBeGreaterThanOrEqual(12);
     expect(s1.viewerUrl).toBe('http://192.168.1.50:47821');
     expect(s1.localAliasUrl).toMatch(/^http:\/\/.+\.local:47821$/);
     expect(s1.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
+  });
+
+  it('authenticates directly with valid qrToken without requiring PIN', async () => {
+    const svc = new SessionService();
+    const session = await svc.createSession({
+      hostAddress: '127.0.0.1',
+      port: 8080,
+      mode: 'wifi',
+    });
+
+    const okQr = svc.authenticateViewer({
+      sessionId: session.sessionId,
+      pin: '',
+      qrToken: session.qrToken,
+      remoteAddress: '192.168.1.40',
+      userAgent: 'Android Chrome',
+    });
+    expect(okQr.ok).toBe(true);
+    expect(okQr.viewerId).toBeTruthy();
+
+    const badQr = svc.authenticateViewer({
+      sessionId: session.sessionId,
+      pin: '',
+      qrToken: 'invalid-token',
+      remoteAddress: '192.168.1.41',
+      userAgent: 'Android Chrome',
+    });
+    expect(badQr.ok).toBe(false);
+    expect(badQr.code).toBe('INVALID_PIN');
   });
 
   it('authenticates valid viewer and rejects invalid session ID or PIN', async () => {

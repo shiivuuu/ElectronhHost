@@ -47,9 +47,10 @@ export class SessionService {
 
     const sessionId = crypto.randomBytes(6).toString('base64url');
     const pin = crypto.randomInt(100000, 1000000).toString();
+    const qrToken = crypto.randomBytes(12).toString('base64url');
     const shortUrl = `http://${options.hostAddress}:${options.port}`;
     const localAliasUrl = `http://${os.hostname()}.local:${options.port}`;
-    const qrUrl = `${shortUrl}/?session=${encodeURIComponent(sessionId)}`;
+    const qrUrl = `${shortUrl}/?session=${encodeURIComponent(sessionId)}&qt=${encodeURIComponent(qrToken)}`;
     const qrDataUrl = await QRCode.toDataURL(qrUrl, {
       errorCorrectionLevel: 'M',
       margin: 2,
@@ -68,6 +69,7 @@ export class SessionService {
     this.currentSession = {
       sessionId,
       pin,
+      qrToken,
       viewerUrl: shortUrl,
       localAliasUrl,
       qrDataUrl,
@@ -99,6 +101,7 @@ export class SessionService {
   authenticateViewer(params: {
     sessionId: string;
     pin: string;
+    qrToken?: string;
     remoteAddress: string;
     userAgent: string;
     existingViewerId?: string;
@@ -147,8 +150,13 @@ export class SessionService {
       };
     }
 
-    // Constant-time PIN check
-    if (this.requirePin && !this.safeEqual(params.pin.trim(), this.currentSession.pin)) {
+    // Allow direct QR auto-connect when a valid qrToken is presented; otherwise verify PIN
+    const providedQrToken = (params.qrToken ?? '').trim();
+    const qrAuthorized =
+      providedQrToken.length > 0 &&
+      this.safeEqual(providedQrToken, this.currentSession.qrToken);
+
+    if (!qrAuthorized && this.requirePin && !this.safeEqual(params.pin.trim(), this.currentSession.pin)) {
       const nextAttempts = (failure?.attempts ?? 0) + 1;
       const lockedUntil =
         nextAttempts >= MAX_PIN_ATTEMPTS ? Date.now() + PIN_LOCKOUT_MS : 0;

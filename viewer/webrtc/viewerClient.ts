@@ -30,13 +30,15 @@ export class ViewerClient {
   private viewerId: string | undefined;
   private sessionId = '';
   private pin = '';
+  private qrToken = '';
   private manualDisconnect = false;
 
   constructor(private readonly callbacks: ViewerClientCallbacks) {}
 
-  connect(sessionId: string, pin: string): void {
+  connect(sessionId: string, pin: string, qrToken = ''): void {
     this.sessionId = sessionId.trim();
     this.pin = pin.trim();
+    this.qrToken = qrToken.trim();
     this.manualDisconnect = false;
     this.reconnect.resume();
     this.openSocket();
@@ -80,6 +82,7 @@ export class ViewerClient {
         type: 'auth',
         sessionId: this.sessionId,
         pin: this.pin,
+        qrToken: this.qrToken || undefined,
         viewerId: this.viewerId,
         userAgent: navigator.userAgent,
       });

@@ -57,6 +57,7 @@ export interface CaptureSource {
 export interface SessionInfo {
   sessionId: string;
   pin: string;
+  qrToken: string;
   viewerUrl: string;
   localAliasUrl: string;
   qrDataUrl: string;
@@ -105,6 +106,7 @@ export type SignalingMessage =
       type: 'auth';
       sessionId: string;
       pin: string;
+      qrToken?: string;
       viewerId?: string;
       userAgent?: string;
     }

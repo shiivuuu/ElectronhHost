@@ -131,6 +131,7 @@ export class SignalingServer {
       const result = this.sessionService.authenticateViewer({
         sessionId: msg.sessionId ?? '',
         pin: msg.pin ?? '',
+        qrToken: msg.qrToken,
         remoteAddress: meta.remoteAddress,
         userAgent: msg.userAgent ?? meta.userAgent,
         existingViewerId: msg.viewerId,

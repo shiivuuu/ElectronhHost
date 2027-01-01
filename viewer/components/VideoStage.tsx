@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Expand, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ConnectionState, QualityProfileId } from '@shared/types';
 import { QUALITY_PROFILES } from '@shared/constants';
 import type { ViewerInboundStats } from '../webrtc/viewerClient';
@@ -14,7 +14,15 @@ interface VideoStageProps {
   onLeave: () => void;
 }
 
+type ViewMode = 'normal' | 'fullscreen-fit' | 'fullscreen-fill';
+
 const AUTO_HIDE_MS = 3500;
+
+function getTouchDistance(touches: React.TouchList): number {
+  const dx = touches[0].clientX - touches[1].clientX;
+  const dy = touches[0].clientY - touches[1].clientY;
+  return Math.hypot(dx, dy);
+}
 
 export function VideoStage({
   stream,
@@ -28,6 +36,13 @@ export function VideoStage({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pinchRef = useRef<{ active: boolean; startDist: number; startZoom: number }>({
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+  });
+
   const dragRef = useRef<{
     active: boolean;
     startX: number;
@@ -44,13 +59,13 @@ export function VideoStage({
     moved: false,
   });
 
-  const [nativeFullscreen, setNativeFullscreen] = useState(false);
-  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
-  const isFullscreen = nativeFullscreen || pseudoFullscreen;
-
+  const [viewMode, setViewMode] = useState<ViewMode>('normal');
   const [controlsVisible, setControlsVisible] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isGestureActive, setIsGestureActive] = useState(false);
+
+  const isFullscreen = viewMode !== 'normal';
 
   const scheduleHide = useCallback(() => {
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
@@ -89,8 +104,8 @@ export function VideoStage({
   useEffect(() => {
     const onFsChange = () => {
       const fs = Boolean(document.fullscreenElement);
-      setNativeFullscreen(fs);
-      if (!fs && !pseudoFullscreen) {
+      if (!fs) {
+        setViewMode((prev) => (prev === 'normal' ? prev : 'normal'));
         setZoom(1);
         setPan({ x: 0, y: 0 });
       }
@@ -98,34 +113,37 @@ export function VideoStage({
     };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, [pseudoFullscreen, showControls]);
+  }, [showControls]);
 
-  const toggleFullscreen = async () => {
+  const cycleViewMode = async () => {
     showControls();
-    if (isFullscreen) {
-      setPseudoFullscreen(false);
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      if (document.fullscreenElement) {
-        try {
-          await document.exitFullscreen();
-        } catch {
-          // Ignore
+    if (viewMode === 'normal') {
+      setViewMode('fullscreen-fit');
+      try {
+        if (containerRef.current?.requestFullscreen) {
+          await containerRef.current.requestFullscreen();
         }
+      } catch {
+        // CSS fullscreen fallback remains active via viewMode !== 'normal'
       }
       return;
     }
 
-    try {
-      if (containerRef.current && containerRef.current.requestFullscreen) {
-        await containerRef.current.requestFullscreen();
-        setNativeFullscreen(true);
-      } else {
-        setPseudoFullscreen(true);
+    if (viewMode === 'fullscreen-fit') {
+      setViewMode('fullscreen-fill');
+      return;
+    }
+
+    // fullscreen-fill -> normal
+    setViewMode('normal');
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // Ignore
       }
-    } catch {
-      // Fallback to CSS full-viewport fullscreen on browsers that block native API
-      setPseudoFullscreen(true);
     }
   };
 
@@ -158,13 +176,57 @@ export function VideoStage({
     }
   };
 
+  const viewModeLabel =
+    viewMode === 'normal'
+      ? 'Fullscreen (Fit)'
+      : viewMode === 'fullscreen-fit'
+        ? 'Fill Screen'
+        : 'Exit Fullscreen';
+
   return (
     <div
       className={`stage-wrapper ${isFullscreen ? 'is-fullscreen' : ''}`}
       ref={containerRef}
       onClick={handleStageClick}
+      onTouchStart={(e) => {
+        if (e.touches.length === 2) {
+          pinchRef.current = {
+            active: true,
+            startDist: getTouchDistance(e.touches),
+            startZoom: zoom,
+          };
+          dragRef.current.active = false;
+          setIsGestureActive(true);
+        }
+      }}
+      onTouchMove={(e) => {
+        if (pinchRef.current.active && e.touches.length === 2) {
+          const dist = getTouchDistance(e.touches);
+          if (pinchRef.current.startDist > 0) {
+            const next = Math.min(
+              3,
+              Math.max(1, Number((pinchRef.current.startZoom * (dist / pinchRef.current.startDist)).toFixed(2)))
+            );
+            setZoom(next);
+            if (next === 1) setPan({ x: 0, y: 0 });
+          }
+          dragRef.current.moved = true;
+        }
+      }}
+      onTouchEnd={(e) => {
+        if (e.touches.length < 2 && pinchRef.current.active) {
+          pinchRef.current.active = false;
+          setIsGestureActive(false);
+          showControls();
+        }
+      }}
+      onWheel={(e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        adjustZoom(e.deltaY < 0 ? 0.15 : -0.15);
+      }}
       onPointerDown={(e) => {
-        if (zoom <= 1) return;
+        if (zoom <= 1 || pinchRef.current.active) return;
         dragRef.current = {
           active: true,
           startX: e.clientX,
@@ -173,9 +235,10 @@ export function VideoStage({
           origY: pan.y,
           moved: false,
         };
+        setIsGestureActive(true);
       }}
       onPointerMove={(e) => {
-        if (!dragRef.current.active || zoom <= 1) return;
+        if (!dragRef.current.active || zoom <= 1 || pinchRef.current.active) return;
         const dx = e.clientX - dragRef.current.startX;
         const dy = e.clientY - dragRef.current.startY;
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
@@ -185,6 +248,7 @@ export function VideoStage({
       }}
       onPointerUp={() => {
         dragRef.current.active = false;
+        setIsGestureActive(false);
       }}
     >
       {(state === 'Reconnecting' || state === 'Disconnected' || notice) && (
@@ -200,13 +264,14 @@ export function VideoStage({
 
       <video
         ref={videoRef}
-        className="stage-video"
+        className={`stage-video ${viewMode === 'fullscreen-fill' ? 'fill-mode' : ''}`}
         autoPlay
         playsInline
         muted
         style={{
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
           cursor: zoom > 1 ? 'grab' : 'default',
+          transition: isGestureActive ? 'none' : undefined,
         }}
       />
 
@@ -214,18 +279,20 @@ export function VideoStage({
         className={`stage-controls ${controlsVisible ? 'visible' : 'hidden'}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="stats-row">
-          <span>{QUALITY_PROFILES[qualityProfile]?.label ?? qualityProfile}</span>
-          <span>
-            {stats && stats.width > 0 ? `${stats.width}×${stats.height}` : 'Waiting'}
-          </span>
-          <span>{stats ? `${stats.fps} FPS` : '-- FPS'}</span>
-          <span>{stats ? `${stats.bitrateKbps} kbps` : '-- kbps'}</span>
-          <span>{stats ? `Loss: ${stats.packetsLost}` : 'Loss: --'}</span>
+        <div className="stats-pill">
+          <div className="stats-row">
+            <span>{QUALITY_PROFILES[qualityProfile]?.label ?? qualityProfile}</span>
+            <span>
+              {stats && stats.width > 0 ? `${stats.width}×${stats.height}` : 'Waiting'}
+            </span>
+            <span>{stats ? `${stats.fps} FPS` : '-- FPS'}</span>
+            <span>{stats ? `${stats.bitrateKbps} kbps` : '-- kbps'}</span>
+            <span>{stats ? `Loss: ${stats.packetsLost}` : 'Loss: --'}</span>
+          </div>
         </div>
 
         <div className="actions-row">
-          {isFullscreen && (
+          {(isFullscreen || zoom > 1) && (
             <div className="zoom-group">
               <button
                 type="button"
@@ -265,11 +332,17 @@ export function VideoStage({
           <button
             type="button"
             className="stage-icon-btn"
-            onClick={toggleFullscreen}
-            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            onClick={cycleViewMode}
+            aria-label={viewModeLabel}
+            title={viewModeLabel}
           >
-            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            {viewMode === 'normal' ? (
+              <Maximize2 size={16} />
+            ) : viewMode === 'fullscreen-fit' ? (
+              <Expand size={16} />
+            ) : (
+              <Minimize2 size={16} />
+            )}
           </button>
           <button
             type="button"

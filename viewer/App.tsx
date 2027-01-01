@@ -5,14 +5,17 @@ import { BrandLogo } from './components/BrandLogo';
 import { VideoStage } from './components/VideoStage';
 
 export function App() {
-  const initialSession = useMemo(() => {
+  const { initialSession, initialQrToken } = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('session') ?? '';
+    return {
+      initialSession: params.get('session') ?? '',
+      initialQrToken: params.get('qt') ?? '',
+    };
   }, []);
 
   const [sessionId] = useState(initialSession);
   const [pin, setPin] = useState('');
-  const [joined, setJoined] = useState(false);
+  const [joined, setJoined] = useState(Boolean(initialQrToken));
   const [state, setState] = useState<ConnectionState>('Idle');
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [stats, setStats] = useState<ViewerInboundStats | null>(null);
@@ -30,15 +33,24 @@ export function App() {
       },
       onStats: (s) => setStats(s),
       onQualityProfile: (p) => setQualityProfile(p),
-      onError: (msg) => {
+      onError: (msg, fatal) => {
         setErrorMsg(msg);
+        if (fatal && initialQrToken) {
+          // If QR token failed/expired, fall back cleanly to PIN entry
+          setJoined(false);
+        }
       },
     });
     clientRef.current = client;
+
+    if (initialQrToken) {
+      client.connect(initialSession, '', initialQrToken);
+    }
+
     return () => {
       client.disconnect();
     };
-  }, []);
+  }, [initialQrToken, initialSession]);
 
   const handleJoin = (e: FormEvent) => {
     e.preventDefault();
