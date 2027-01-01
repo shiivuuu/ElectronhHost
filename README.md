@@ -1,6 +1,16 @@
-# Offline Screen Mirror
+# Electron host
 
 A reliable, offline-first screen mirroring and sharing application for **Windows 11** (Electron host) and **Android Chrome / Desktop Chrome & Edge** (browser viewers) over local Wi-Fi or Windows Mobile Hotspot — with **zero internet connection** and **zero cloud dependencies**.
+
+---
+
+## Download for Windows (Ready-to-Run Installer)
+
+Any Windows 10/11 (64-bit) user can download and run the installer directly without installing Node.js:
+
+- **[Download `Electron-host-Setup-1.0.0.exe`](downloads/Electron-host-Setup-1.0.0.exe)**
+
+Double-click the `.exe` to install and launch **Electron host**. When Windows Defender Firewall prompts on first launch, allow access on **Private networks**.
 
 ---
 
