@@ -11,7 +11,7 @@ export type ConnectionState =
   | 'Session ended'
   | 'Error';
 
-export type QualityProfileId = 'text-clarity' | 'balanced' | 'low-bandwidth';
+export type QualityProfileId = 'text-clarity' | 'balanced' | 'ultra-smooth' | 'low-bandwidth';
 
 export interface QualityProfile {
   id: QualityProfileId;

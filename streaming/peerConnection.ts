@@ -4,7 +4,42 @@ import type { ConnectionState } from '../shared/types';
 export interface PeerCallbacks {
   onIceCandidate: (candidate: RTCIceCandidateInit) => void;
   onStateChange: (state: ConnectionState) => void;
-  onTrack?: (stream: MediaStream) => void;
+  onTrack?: (stream: MediaStream, receiver?: RTCRtpReceiver) => void;
+}
+
+function preferScreenCodecs(transceiver: RTCRtpTransceiver): void {
+  if (
+    typeof RTCRtpReceiver === 'undefined' ||
+    typeof RTCRtpReceiver.getCapabilities !== 'function' ||
+    typeof transceiver.setCodecPreferences !== 'function'
+  ) {
+    return;
+  }
+  try {
+    const capabilities = RTCRtpReceiver.getCapabilities('video');
+    if (!capabilities?.codecs?.length) return;
+
+    const score = (mimeType: string): number => {
+      const m = mimeType.toLowerCase();
+      if (m === 'video/vp9') return 4;
+      if (m === 'video/h264') return 3;
+      if (m === 'video/av1') return 2;
+      if (m === 'video/vp8') return 1;
+      return 0;
+    };
+
+    const sorted = [...capabilities.codecs].sort((a, b) => score(b.mimeType) - score(a.mimeType));
+    transceiver.setCodecPreferences(sorted);
+  } catch {
+    // Ignore if browser restricts codec preferences
+  }
+}
+
+function injectStartBitrateHint(sdp: string, startKbps: number, minKbps: number): string {
+  return sdp.replace(/a=fmtp:(\d+) (.+)\r\n/g, (line, pt, params) => {
+    if (params.includes('x-google-start-bitrate')) return line;
+    return `a=fmtp:${pt} ${params};x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps}\r\n`;
+  });
 }
 
 /**
@@ -43,7 +78,7 @@ export class ManagedPeerConnection {
     this.pc.ontrack = (event) => {
       if (this.closed) return;
       const stream = event.streams[0] ?? new MediaStream([event.track]);
-      this.callbacks.onTrack?.(stream);
+      this.callbacks.onTrack?.(stream, event.receiver);
     };
   }
 
@@ -64,14 +99,22 @@ export class ManagedPeerConnection {
     }
   }
 
-  attachStream(stream: MediaStream): RTCRtpSender | null {
+  attachStream(
+    stream: MediaStream,
+    contentHint: 'detail' | 'motion' = 'detail'
+  ): RTCRtpSender | null {
     const videoTrack = stream.getVideoTracks()[0];
     if (!videoTrack) return null;
-    // Hint encoder to favor sharp text/detail over motion interpolation
     if ('contentHint' in videoTrack) {
-      videoTrack.contentHint = 'detail';
+      videoTrack.contentHint = contentHint;
     }
     this.videoSender = this.pc.addTrack(videoTrack, stream);
+    const transceiver = this.pc
+      .getTransceivers()
+      .find((t) => t.sender === this.videoSender);
+    if (transceiver) {
+      preferScreenCodecs(transceiver);
+    }
     return this.videoSender;
   }
 
@@ -79,12 +122,15 @@ export class ManagedPeerConnection {
     return this.videoSender;
   }
 
-  async createOffer(): Promise<RTCSessionDescriptionInit> {
+  async createOffer(startBitrateKbps = 3000, minBitrateKbps = 1000): Promise<RTCSessionDescriptionInit> {
     const offer = await this.pc.createOffer({
       offerToReceiveVideo: false,
       offerToReceiveAudio: false,
     });
-    await this.pc.setLocalDescription(offer);
+    const tunedSdp = offer.sdp
+      ? injectStartBitrateHint(offer.sdp, startBitrateKbps, minBitrateKbps)
+      : offer.sdp;
+    await this.pc.setLocalDescription({ type: offer.type, sdp: tunedSdp });
     return this.pc.localDescription!.toJSON();
   }
 

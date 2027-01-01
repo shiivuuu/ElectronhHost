@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INTERNET_RTC_CONFIG, OFFLINE_RTC_CONFIG } from '@shared/constants';
+import { INTERNET_RTC_CONFIG, OFFLINE_RTC_CONFIG, QUALITY_PROFILES } from '@shared/constants';
 import { ManagedPeerConnection } from '@streaming/peerConnection';
 import { AdaptiveQualityController } from '@streaming/qualityController';
 import { extractOutboundStats, type PreviousStatsSample } from '@streaming/networkStats';
@@ -81,7 +81,11 @@ export function useHostStreamer() {
       try {
         await window.desktopApi.selectCaptureSource(params.sourceId);
         const stream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
+          video: {
+            frameRate: { ideal: 60, max: 60 },
+            width: { max: 1920 },
+            height: { max: 1080 },
+          },
           audio: false,
         });
 
@@ -121,6 +125,11 @@ export function useHostStreamer() {
 
   const changeQualityProfile = useCallback(async (nextProfile: QualityProfileId) => {
     setQualityProfile(nextProfile);
+    const hint = nextProfile === 'text-clarity' ? 'detail' : 'motion';
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && 'contentHint' in track) {
+      track.contentHint = hint;
+    }
     for (const [viewerId, entry] of peersRef.current.entries()) {
       entry.quality.setManualProfile(nextProfile);
       const sender = entry.peer.getVideoSender();
@@ -193,7 +202,9 @@ export function useHostStreamer() {
         rtcConfig
       );
 
-      const sender = peer.attachStream(stream);
+      const activeProfile = qualityProfileRef.current;
+      const hint = activeProfile === 'text-clarity' ? 'detail' : 'motion';
+      const sender = peer.attachStream(stream, hint);
 
       const entry: ActivePeerEntry = {
         viewer: { ...viewer, state: 'Connecting', qualityProfile: qualityProfileRef.current },
@@ -252,7 +263,10 @@ export function useHostStreamer() {
       }, 2000);
 
       try {
-        const offer = await peer.createOffer();
+        const profileCfg = QUALITY_PROFILES[activeProfile];
+        const startKbps = Math.round(profileCfg.maxBitrateBps / 1000);
+        const minKbps = Math.round(profileCfg.minBitrateBps / 1000);
+        const offer = await peer.createOffer(startKbps, minKbps);
         await window.desktopApi.sendSignaling({
           type: 'offer',
           viewerId: viewer.viewerId,

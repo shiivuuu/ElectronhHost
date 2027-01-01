@@ -219,10 +219,22 @@ export class ViewerClient {
             this.scheduleReconnect('Video stream disconnected');
           }
         },
-        onTrack: (stream) => {
+        onTrack: (stream, receiver) => {
           if (this.connectTimeoutTimer) {
             clearTimeout(this.connectTimeoutTimer);
             this.connectTimeoutTimer = null;
+          }
+          if (receiver) {
+            const rx = receiver as RTCRtpReceiver & {
+              playoutDelayHint?: number;
+              jitterBufferTarget?: number;
+            };
+            try {
+              if ('playoutDelayHint' in rx) rx.playoutDelayHint = 0.05;
+              if ('jitterBufferTarget' in rx) rx.jitterBufferTarget = 50;
+            } catch {
+              // Ignore if browser does not support low-latency jitter buffer hints
+            }
           }
           this.callbacks.onStream(stream);
           this.startStatsLoop();

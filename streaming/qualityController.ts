@@ -1,7 +1,12 @@
 import { QUALITY_PROFILES } from '../shared/constants';
 import type { QualityProfileId, ViewerStreamStats } from '../shared/types';
 
-const PROFILE_ORDER: QualityProfileId[] = ['low-bandwidth', 'text-clarity', 'balanced'];
+const PROFILE_ORDER: QualityProfileId[] = [
+  'low-bandwidth',
+  'text-clarity',
+  'balanced',
+  'ultra-smooth',
+];
 
 export interface QualityDecision {
   changed: boolean;
@@ -23,9 +28,9 @@ export class AdaptiveQualityController {
   private readonly cooldownMs: number;
 
   constructor(
-    initialProfile: QualityProfileId = 'text-clarity',
+    initialProfile: QualityProfileId = 'balanced',
     autoEnabled = true,
-    cooldownMs = 15_000
+    cooldownMs = 12_000
   ) {
     this.currentProfile = initialProfile;
     this.autoEnabled = autoEnabled;
@@ -59,8 +64,16 @@ export class AdaptiveQualityController {
     params.encodings[0].maxBitrate = profile.maxBitrateBps;
     params.encodings[0].maxFramerate = profile.maxFramerate;
     params.encodings[0].scaleResolutionDownBy = profile.scaleResolutionDownBy;
-    // Prioritize readable text and presentation content over frame rate
-    params.degradationPreference = 'maintain-resolution';
+    params.encodings[0].priority = 'high';
+    params.encodings[0].networkPriority = 'high';
+
+    if (profileId === 'text-clarity') {
+      params.degradationPreference = 'maintain-resolution';
+    } else if (profileId === 'ultra-smooth') {
+      params.degradationPreference = 'maintain-framerate';
+    } else {
+      params.degradationPreference = 'balanced';
+    }
 
     await sender.setParameters(params);
   }

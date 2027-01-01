@@ -52,5 +52,16 @@ describe('AdaptiveQualityController', () => {
       }
     }
     expect(upgraded).toBe(true);
+
+    // After another cooldown, 6 healthy samples with high outgoing bitrate step up to ultra-smooth (60 FPS)
+    let upgradedUltra = false;
+    for (let i = 0; i < 6; i++) {
+      const res = qc.evaluate(makeStats(), 12_000_000, 70_000 + i * 2000);
+      if (res.changed) {
+        upgradedUltra = true;
+        expect(res.nextProfile).toBe('ultra-smooth');
+      }
+    }
+    expect(upgradedUltra).toBe(true);
   });
 });
