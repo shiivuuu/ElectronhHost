@@ -18,6 +18,8 @@ interface StartSharingViewProps {
   onSelectAddress: (addr: string) => void;
   onRefreshNetwork: () => void;
   onOpenHotspotSettings: () => void;
+  firewallAllowed: boolean | null;
+  onAllowFirewall: () => void;
   relayUrl: string;
   onChangeRelayUrl: (url: string) => void;
   qualityProfile: QualityProfileId;
@@ -38,6 +40,8 @@ export function StartSharingView({
   onSelectAddress,
   onRefreshNetwork,
   onOpenHotspotSettings,
+  firewallAllowed,
+  onAllowFirewall,
   relayUrl,
   onChangeRelayUrl,
   qualityProfile,
@@ -47,11 +51,16 @@ export function StartSharingView({
 }: StartSharingViewProps) {
   const screens = sources.filter((s) => s.type === 'screen');
   const windows = sources.filter((s) => s.type === 'window');
+  const hasHotspotAdapter = Boolean(connectivity?.interfaces.some((i) => i.isHotspot));
   const isCampusOrSharedIp = selectedAddress.startsWith('10.');
   const canStart =
     Boolean(selectedSourceId) &&
     !isStarting &&
-    (mode === 'direct-stream' ? relayUrl.trim().length > 0 : Boolean(selectedAddress));
+    (mode === 'direct-stream'
+      ? relayUrl.trim().length > 0
+      : mode === 'hotspot'
+        ? hasHotspotAdapter && Boolean(selectedAddress)
+        : Boolean(selectedAddress));
 
   return (
     <div className="panel-animate">
@@ -149,16 +158,37 @@ export function StartSharingView({
 
           {mode === 'hotspot' && (
             <div className="alert-soft">
-              <strong>Using This PC&apos;s Hotspot:</strong> Turn on Windows Mobile Hotspot,
-              connect your phone to it, then click <strong>Refresh</strong> above and choose the{' '}
-              <code>192.168.137.x</code> hotspot network.
+              {hasHotspotAdapter ? (
+                <>
+                  <strong>Hotspot Ready ({selectedAddress}):</strong> Connect your phone to this
+                  PC&apos;s Mobile Hotspot Wi-Fi, then click <strong>Start Sharing</strong>.
+                </>
+              ) : (
+                <>
+                  <strong>Turn on Windows Mobile Hotspot first:</strong> Open Hotspot Settings,
+                  turn Mobile Hotspot <strong>On</strong>, connect your phone to it, and it will be
+                  detected automatically.
+                  <div style={{ marginTop: 10 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={onOpenHotspotSettings}
+                    >
+                      Open Hotspot Settings
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {mode !== 'direct-stream' && firewallAllowed === false && (
+            <div className="alert-soft" style={{ marginTop: 12 }}>
+              <strong>Windows Firewall may block your phone:</strong> Allow Electron host through
+              Windows Firewall so your phone can connect on Wi-Fi and Hotspot.
               <div style={{ marginTop: 10 }}>
-                <button
-                  type="button"
-                  className="btn btn-soft btn-sm"
-                  onClick={onOpenHotspotSettings}
-                >
-                  Open Hotspot Settings
+                <button type="button" className="btn btn-primary btn-sm" onClick={onAllowFirewall}>
+                  Allow in Windows Firewall
                 </button>
               </div>
             </div>

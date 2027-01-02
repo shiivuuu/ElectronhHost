@@ -87,6 +87,14 @@ function registerIpcHandlers(): void {
     await networkManager.openWindowsHotspotSettings();
   });
 
+  ipcMain.handle('network:checkFirewall', () => {
+    return networkManager.checkFirewallRule();
+  });
+
+  ipcMain.handle('network:allowFirewall', () => {
+    return networkManager.allowInFirewall();
+  });
+
   ipcMain.handle('app:setThemeIcon', (_event, theme: unknown) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const filename = theme === 'light' ? 'icon-light.png' : 'icon-dark.png';

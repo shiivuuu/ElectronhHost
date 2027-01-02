@@ -1,4 +1,8 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { shell } from 'electron';
+
+const execFileAsync = promisify(execFile);
 import {
   buildConnectivityStatus,
   checkInternetAvailability,
@@ -35,7 +39,7 @@ export class NetworkManager {
     return this.lastInternetState;
   }
 
-  startMonitoring(onChange: (status: ConnectivityStatus) => void, intervalMs = 5000): void {
+  startMonitoring(onChange: (status: ConnectivityStatus) => void, intervalMs = 2000): void {
     this.stopMonitoring();
     this.lastSignature = this.computeSignature(this.getStatus());
 
@@ -59,6 +63,42 @@ export class NetworkManager {
   async openWindowsHotspotSettings(): Promise<void> {
     if (process.platform === 'win32') {
       await shell.openExternal('ms-settings:network-mobilehotspot');
+    }
+  }
+
+  async checkFirewallRule(): Promise<boolean> {
+    if (process.platform !== 'win32') return true;
+    try {
+      await execFileAsync('netsh', [
+        'advfirewall',
+        'firewall',
+        'show',
+        'rule',
+        'name=Electron host',
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async allowInFirewall(): Promise<boolean> {
+    if (process.platform !== 'win32') return true;
+    const exePath = process.execPath.replace(/'/g, "''");
+    const netshCmd =
+      `netsh advfirewall firewall delete rule name="Electron host" >$null 2>&1; ` +
+      `netsh advfirewall firewall add rule name="Electron host" dir=in action=allow program="${exePath}" enable=yes profile=any; ` +
+      `netsh advfirewall firewall add rule name="Electron host Port" dir=in action=allow protocol=TCP localport=8080 enable=yes profile=any`;
+    const encoded = Buffer.from(netshCmd, 'utf16le').toString('base64');
+    try {
+      await execFileAsync('powershell.exe', [
+        '-NoProfile',
+        '-Command',
+        `Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile -EncodedCommand ${encoded}' -Verb RunAs -Wait`,
+      ]);
+      return await this.checkFirewallRule();
+    } catch {
+      return false;
     }
   }
 

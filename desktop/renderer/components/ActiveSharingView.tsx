@@ -27,6 +27,8 @@ interface ActiveSharingViewProps {
   onChangeQuality: (profile: QualityProfileId) => void;
   onToggleAutoAdaptive: (enabled: boolean) => void;
   onKickViewer: (viewerId: string) => void;
+  firewallAllowed: boolean | null;
+  onAllowFirewall: () => void;
   onSwitchToHotspot: () => void;
   onSwitchToDirectStream: () => void;
   onStop: () => void;
@@ -60,6 +62,8 @@ export function ActiveSharingView({
   onChangeQuality,
   onToggleAutoAdaptive,
   onKickViewer,
+  firewallAllowed,
+  onAllowFirewall,
   onSwitchToHotspot,
   onSwitchToDirectStream,
   onStop,
@@ -115,6 +119,18 @@ export function ActiveSharingView({
           Stop Sharing
         </button>
       </div>
+
+      {session.mode !== 'direct-stream' && viewers.length === 0 && firewallAllowed === false && (
+        <div className="alert-soft" style={{ marginBottom: 16 }}>
+          <strong>Phone can&apos;t reach {session.hostAddress}?</strong> Windows Firewall does not
+          have an allow rule for Electron host yet. Click below to allow it (prompts Windows UAC):
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onAllowFirewall}>
+              Allow in Windows Firewall
+            </button>
+          </div>
+        </div>
+      )}
 
       {session.mode !== 'direct-stream' &&
         session.mode !== 'hotspot' &&

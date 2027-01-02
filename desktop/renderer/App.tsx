@@ -34,6 +34,7 @@ export function App() {
   const [selectedSourceId, setSelectedSourceId] = useState('');
   const [mode, setMode] = useState<ConnectionMode>('wifi');
   const [selectedAddress, setSelectedAddress] = useState('');
+  const [firewallAllowed, setFirewallAllowed] = useState<boolean | null>(null);
   const [settings, setSettings] = useState<HostSettings>(DEFAULT_HOST_SETTINGS);
   const [initialQuality, setInitialQuality] = useState<QualityProfileId>('text-clarity');
 
@@ -44,27 +45,71 @@ export function App() {
     void window.desktopApi.setThemeIcon(theme);
   }, [theme]);
 
-  const syncSelectedInterface = useCallback((status: ConnectivityStatus) => {
-    setSelectedAddress((prev) => {
-      const stillValid = prev && status.interfaces.some((i) => i.address === prev);
-      if (stillValid) return prev;
-      if (status.selectedInterface) {
-        setMode((currentMode) =>
-          currentMode === 'direct-stream' ? currentMode : status.selectedInterface!.mode
-        );
-        return status.selectedInterface.address;
+  const pickInterfaceForMode = useCallback(
+    (status: ConnectivityStatus, targetMode: ConnectionMode, currentAddr: string): string => {
+      if (targetMode === 'hotspot') {
+        const hs = status.interfaces.find((i) => i.isHotspot);
+        if (hs) return hs.address;
+      } else if (targetMode === 'wifi') {
+        const wifi = status.interfaces.find((i) => i.mode === 'wifi' && !i.isHotspot && !i.isVirtual);
+        if (wifi) {
+          const currentIsSameMode = status.interfaces.some(
+            (i) => i.address === currentAddr && i.mode === 'wifi' && !i.isHotspot
+          );
+          if (currentIsSameMode) return currentAddr;
+          return wifi.address;
+        }
+      } else if (targetMode === 'ethernet') {
+        const eth = status.interfaces.find((i) => i.mode === 'ethernet' && !i.isVirtual);
+        if (eth) {
+          const currentIsSameMode = status.interfaces.some(
+            (i) => i.address === currentAddr && i.mode === 'ethernet'
+          );
+          if (currentIsSameMode) return currentAddr;
+          return eth.address;
+        }
       }
-      return '';
-    });
+      if (currentAddr && status.interfaces.some((i) => i.address === currentAddr)) {
+        return currentAddr;
+      }
+      return status.selectedInterface?.address ?? '';
+    },
+    []
+  );
+
+  const syncSelectedInterface = useCallback(
+    (status: ConnectivityStatus, targetMode: ConnectionMode) => {
+      setSelectedAddress((prev) => pickInterfaceForMode(status, targetMode, prev));
+    },
+    [pickInterfaceForMode]
+  );
+
+  const handleModeChange = useCallback(
+    (nextMode: ConnectionMode) => {
+      setMode(nextMode);
+      if (connectivity) {
+        setSelectedAddress((prev) => pickInterfaceForMode(connectivity, nextMode, prev));
+      }
+    },
+    [connectivity, pickInterfaceForMode]
+  );
+
+  const handleAllowFirewall = useCallback(async () => {
+    const allowed = await window.desktopApi.allowFirewall();
+    setFirewallAllowed(allowed);
   }, []);
 
   const refreshNetwork = useCallback(async () => {
     const status = await window.desktopApi.getInterfaces();
     setConnectivity(status);
-    syncSelectedInterface(status);
-    const online = await window.desktopApi.checkInternet();
+    syncSelectedInterface(status, mode);
+    const [online, fw] = await Promise.all([
+      window.desktopApi.checkInternet(),
+      window.desktopApi.checkFirewall(),
+    ]);
     setInternetAvailable(online);
-  }, [syncSelectedInterface]);
+    setFirewallAllowed(fw);
+  }, [mode, syncSelectedInterface]);
 
   const refreshSources = useCallback(async () => {
     const list = await window.desktopApi.getCaptureSources();
@@ -84,10 +129,10 @@ export function App() {
 
     const unsubNet = window.desktopApi.onNetworkChanged((status) => {
       setConnectivity(status);
-      syncSelectedInterface(status);
+      syncSelectedInterface(status, mode);
     });
     return () => unsubNet();
-  }, [refreshNetwork, refreshSources, syncSelectedInterface]);
+  }, [mode, refreshNetwork, refreshSources, syncSelectedInterface]);
 
   const handleStart = async () => {
       await streamer.startSharing({
@@ -115,14 +160,15 @@ export function App() {
   };
 
   const openHotspotTab = () => {
-    setMode('hotspot');
+    handleModeChange('hotspot');
+    void refreshNetwork();
     void refreshSources();
     setTab('share');
   };
 
   const handleSwitchToHotspot = async () => {
     await streamer.stopSharing();
-    setMode('hotspot');
+    handleModeChange('hotspot');
     await window.desktopApi.openHotspotSettings();
     setTab('share');
   };
@@ -330,28 +376,28 @@ export function App() {
                       <button
                         type="button"
                         className={`seg-pill ${mode === 'wifi' ? 'active active-blue' : ''}`}
-                        onClick={() => setMode('wifi')}
+                        onClick={() => handleModeChange('wifi')}
                       >
                         Same Wi-Fi
                       </button>
                       <button
                         type="button"
                         className={`seg-pill ${mode === 'hotspot' ? 'active' : ''}`}
-                        onClick={() => setMode('hotspot')}
+                        onClick={() => handleModeChange('hotspot')}
                       >
                         PC Hotspot
                       </button>
                       <button
                         type="button"
                         className={`seg-pill ${mode === 'ethernet' ? 'active active-blue' : ''}`}
-                        onClick={() => setMode('ethernet')}
+                        onClick={() => handleModeChange('ethernet')}
                       >
                         Network Cable
                       </button>
                       <button
                         type="button"
                         className={`seg-pill ${mode === 'direct-stream' ? 'active' : ''}`}
-                        onClick={() => setMode('direct-stream')}
+                        onClick={() => handleModeChange('direct-stream')}
                       >
                         Direct Stream (Internet)
                       </button>
@@ -460,6 +506,8 @@ export function App() {
                   onChangeQuality={(p) => void streamer.changeQualityProfile(p)}
                   onToggleAutoAdaptive={streamer.toggleAutoAdaptive}
                   onKickViewer={(id) => void streamer.kickViewer(id)}
+                  firewallAllowed={firewallAllowed}
+                  onAllowFirewall={() => void handleAllowFirewall()}
                   onSwitchToHotspot={() => void handleSwitchToHotspot()}
                   onSwitchToDirectStream={() => void handleSwitchToDirectStream()}
                   onStop={() => void streamer.stopSharing()}
@@ -472,11 +520,13 @@ export function App() {
                   onRefreshSources={() => void refreshSources()}
                   connectivity={connectivity}
                   mode={mode}
-                  onChangeMode={setMode}
+                  onChangeMode={handleModeChange}
                   selectedAddress={selectedAddress}
                   onSelectAddress={setSelectedAddress}
                   onRefreshNetwork={() => void refreshNetwork()}
                   onOpenHotspotSettings={() => void window.desktopApi.openHotspotSettings()}
+                  firewallAllowed={firewallAllowed}
+                  onAllowFirewall={() => void handleAllowFirewall()}
                   relayUrl={settings.relayUrl}
                   onChangeRelayUrl={(url) => void handleSaveSettings({ relayUrl: url })}
                   qualityProfile={initialQuality}

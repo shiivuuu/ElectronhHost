@@ -212,6 +212,8 @@ export interface DesktopBridgeApi {
   updateViewerStats: (viewerId: string, stats: ViewerStreamStats, profile: QualityProfileId) => Promise<void>;
   updateViewerState: (viewerId: string, state: ConnectionState) => Promise<void>;
   openHotspotSettings: () => Promise<void>;
+  checkFirewall: () => Promise<boolean>;
+  allowFirewall: () => Promise<boolean>;
   setThemeIcon: (theme: 'light' | 'dark') => Promise<void>;
   getSettings: () => Promise<HostSettings>;
   saveSettings: (settings: Partial<HostSettings>) => Promise<HostSettings>;

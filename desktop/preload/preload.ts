@@ -25,6 +25,8 @@ const desktopApi: DesktopBridgeApi = {
   updateViewerState: (viewerId, state) =>
     ipcRenderer.invoke('viewer:updateState', { viewerId, state }),
   openHotspotSettings: () => ipcRenderer.invoke('network:openHotspotSettings'),
+  checkFirewall: () => ipcRenderer.invoke('network:checkFirewall'),
+  allowFirewall: () => ipcRenderer.invoke('network:allowFirewall'),
   setThemeIcon: (theme) => ipcRenderer.invoke('app:setThemeIcon', theme),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (settings) => ipcRenderer.invoke('settings:save', settings),
