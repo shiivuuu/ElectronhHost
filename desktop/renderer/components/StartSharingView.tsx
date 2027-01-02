@@ -166,10 +166,24 @@ export function StartSharingView({
 
           {mode !== 'hotspot' && mode !== 'direct-stream' && isCampusOrSharedIp && (
             <div className="alert-soft">
-              <strong>Having trouble connecting?</strong> Networks like{' '}
-              <code>{selectedAddress}</code> (campus, office, or shared Wi-Fi) often block
-              device-to-device video. If your phone stalls, switch to{' '}
-              <strong>This PC&apos;s Hotspot</strong> above.
+              <strong>Note for {selectedAddress}:</strong> Shared/campus <code>10.x</code> Wi-Fi
+              networks often block direct phone-to-PC links (<code>ERR_ADDRESS_UNREACHABLE</code>).
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onChangeMode('direct-stream')}
+                >
+                  Use Direct Stream (Same Wi-Fi)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  onClick={() => onChangeMode('hotspot')}
+                >
+                  Use PC Hotspot (Offline)
+                </button>
+              </div>
             </div>
           )}
         </div>
