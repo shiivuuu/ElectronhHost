@@ -125,7 +125,8 @@ export class LocalServer {
 
     signaling.attach(app.server);
 
-    const bindHost = options.hostAddress === '127.0.0.1' ? '127.0.0.1' : '0.0.0.0';
+    const bindHosts =
+      options.hostAddress === '127.0.0.1' ? ['127.0.0.1'] : ['::', '0.0.0.0'];
     const portsToTry =
       options.port === 0
         ? [0]
@@ -134,15 +135,21 @@ export class LocalServer {
     let listened = false;
     let lastError: unknown;
     for (const candidatePort of portsToTry) {
-      try {
-        await app.listen({ host: bindHost, port: candidatePort });
-        listened = true;
-        break;
-      } catch (err) {
-        lastError = err;
-        const code = (err as { code?: string })?.code;
-        if (code !== 'EADDRINUSE') throw err;
+      for (const bindHost of bindHosts) {
+        try {
+          await app.listen({ host: bindHost, port: candidatePort });
+          listened = true;
+          break;
+        } catch (err) {
+          lastError = err;
+          const code = (err as { code?: string })?.code;
+          if (code === 'EADDRINUSE') break;
+          if (bindHost === '0.0.0.0' || options.hostAddress === '127.0.0.1') {
+            throw err;
+          }
+        }
       }
+      if (listened) break;
     }
     if (!listened) {
       throw lastError ?? new Error('Unable to bind local server port');

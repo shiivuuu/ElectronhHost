@@ -27,6 +27,8 @@ interface ActiveSharingViewProps {
   onChangeQuality: (profile: QualityProfileId) => void;
   onToggleAutoAdaptive: (enabled: boolean) => void;
   onKickViewer: (viewerId: string) => void;
+  onSwitchToHotspot: () => void;
+  onSwitchToDirectStream: () => void;
   onStop: () => void;
 }
 
@@ -58,6 +60,8 @@ export function ActiveSharingView({
   onChangeQuality,
   onToggleAutoAdaptive,
   onKickViewer,
+  onSwitchToHotspot,
+  onSwitchToDirectStream,
   onStop,
 }: ActiveSharingViewProps) {
   const previewRef = useRef<HTMLVideoElement | null>(null);
@@ -202,6 +206,33 @@ export function ActiveSharingView({
             <label>2. Enter this 6-digit code</label>
             <div className="pin-pill">{formatPin(session.pin)}</div>
           </div>
+
+          {session.mode !== 'direct-stream' &&
+            session.mode !== 'hotspot' &&
+            viewers.length === 0 &&
+            session.hostAddress.startsWith('10.') && (
+              <div className="alert-soft" style={{ marginTop: 14 }}>
+                <strong>Phone says &ldquo;Site can&apos;t be reached&rdquo;?</strong> Wi-Fi
+                networks on <code>{session.hostAddress}</code> (campus, office, or shared Wi-Fi)
+                often block devices from reaching each other. Switch in one click:
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={onSwitchToHotspot}
+                  >
+                    Switch to PC Hotspot
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={onSwitchToDirectStream}
+                  >
+                    Switch to Direct Stream
+                  </button>
+                </div>
+              </div>
+            )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

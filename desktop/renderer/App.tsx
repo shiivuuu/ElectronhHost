@@ -120,6 +120,34 @@ export function App() {
     setTab('share');
   };
 
+  const handleSwitchToHotspot = async () => {
+    await streamer.stopSharing();
+    setMode('hotspot');
+    await window.desktopApi.openHotspotSettings();
+    setTab('share');
+  };
+
+  const handleSwitchToDirectStream = async () => {
+    await streamer.stopSharing();
+    setMode('direct-stream');
+    await streamer.startSharing({
+      sourceId: selectedSourceId,
+      interfaceAddress: selectedAddress,
+      mode: 'direct-stream',
+      qualityProfile: initialQuality,
+      autoAdaptive: settings.autoAdaptiveQuality,
+      relayUrl: settings.relayUrl,
+      turnConfig: settings.turnUrl
+        ? {
+            urls: settings.turnUrl,
+            ...(settings.turnUsername ? { username: settings.turnUsername } : {}),
+            ...(settings.turnCredential ? { credential: settings.turnCredential } : {}),
+          }
+        : undefined,
+    });
+    setTab('share');
+  };
+
   return (
     <div className="app-viewport">
       <div className="glass-shell">
@@ -432,6 +460,8 @@ export function App() {
                   onChangeQuality={(p) => void streamer.changeQualityProfile(p)}
                   onToggleAutoAdaptive={streamer.toggleAutoAdaptive}
                   onKickViewer={(id) => void streamer.kickViewer(id)}
+                  onSwitchToHotspot={() => void handleSwitchToHotspot()}
+                  onSwitchToDirectStream={() => void handleSwitchToDirectStream()}
                   onStop={() => void streamer.stopSharing()}
                 />
               ) : (
