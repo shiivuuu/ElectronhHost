@@ -10,7 +10,7 @@ import { SignalingServer } from './signalingServer';
 
 function isPrivateOrLoopbackIp(ip: string | undefined): boolean {
   if (!ip) return false;
-  const clean = ip.replace(/^::ffff:/, '');
+  const clean = ip.replace(/^::ffff:/, '').split('%')[0].toLowerCase();
   if (clean === '127.0.0.1' || clean === '::1') return true;
   if (clean.startsWith('10.') || clean.startsWith('192.168.') || clean.startsWith('169.254.')) {
     return true;
@@ -18,6 +18,10 @@ function isPrivateOrLoopbackIp(ip: string | undefined): boolean {
   if (clean.startsWith('172.')) {
     const second = Number(clean.split('.')[1]);
     return second >= 16 && second <= 31;
+  }
+  // Allow IPv6 link-local (fe80::/10) and unique-local (fc00::/7) for .local mDNS connections
+  if (clean.startsWith('fe80:') || clean.startsWith('fc') || clean.startsWith('fd')) {
+    return true;
   }
   return false;
 }
@@ -99,13 +103,22 @@ export class LocalServer {
         onViewerMessage: options.onViewerMessage,
       },
       () => {
-        const host = os.hostname();
-        return [
+        const host = os.hostname().toLowerCase();
+        const origins = new Set<string>([
           `http://${this.boundAddress}:${this.boundPort}`,
           `http://localhost:${this.boundPort}`,
           `http://127.0.0.1:${this.boundPort}`,
           `http://${host}.local:${this.boundPort}`,
-        ];
+        ]);
+        for (const entries of Object.values(os.networkInterfaces())) {
+          if (!entries) continue;
+          for (const entry of entries) {
+            if (entry.family === 'IPv4' && !entry.internal) {
+              origins.add(`http://${entry.address}:${this.boundPort}`);
+            }
+          }
+        }
+        return Array.from(origins);
       },
       options.getDefaultQualityProfile
     );

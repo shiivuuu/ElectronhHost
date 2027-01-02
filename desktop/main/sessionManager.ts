@@ -214,6 +214,33 @@ export class SessionManager {
     if ('viewerId' in message && message.viewerId) {
       this.relayClient?.sendToViewer(message.viewerId, message);
       this.localServer.sendToViewer(message.viewerId, message);
+
+      // Provide a direct IPv4 companion candidate if Electron obfuscated the host LAN IP with .local
+      if (message.type === 'ice-candidate' && message.candidate.candidate) {
+        const session = this.sessionService.getSession();
+        const hostIp = session?.hostAddress;
+        if (
+          session &&
+          session.mode !== 'direct-stream' &&
+          hostIp &&
+          /^\d{1,3}(\.\d{1,3}){3}$/.test(hostIp) &&
+          hostIp !== '0.0.0.0'
+        ) {
+          const mdnsMatch = message.candidate.candidate.match(
+            /([a-z0-9-]+\.local)(\s+\d+\s+typ\s+host\b)/i
+          );
+          if (mdnsMatch) {
+            this.localServer.sendToViewer(message.viewerId, {
+              type: 'ice-candidate',
+              viewerId: message.viewerId,
+              candidate: {
+                ...message.candidate,
+                candidate: message.candidate.candidate.replace(mdnsMatch[1], hostIp),
+              },
+            });
+          }
+        }
+      }
     }
   }
 

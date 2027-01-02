@@ -132,6 +132,27 @@ describe('LocalServer + SignalingServer integration', () => {
     expect(forwarded[2].type).toBe('audio-state');
     expect((forwarded[2] as { viewerId: string }).viewerId).toBe(joined[0].viewerId);
 
+    // Relay mDNS .local ICE candidate -> emits both original and IPv4 fallback candidate
+    ws.send(
+      JSON.stringify({
+        type: 'ice-candidate',
+        viewerId: joined[0].viewerId,
+        candidate: {
+          candidate:
+            'candidate:12345 1 udp 2122260223 11112222-3333-4444-5555-666677778888.local 54321 typ host generation 0',
+          sdpMid: '0',
+          sdpMLineIndex: 0,
+        },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(forwarded).toHaveLength(5);
+    expect(forwarded[3].type).toBe('ice-candidate');
+    expect(forwarded[4].type).toBe('ice-candidate');
+    expect((forwarded[4] as { candidate: RTCIceCandidateInit }).candidate.candidate).toContain(
+      '127.0.0.1 54321 typ host'
+    );
+
     ws.close();
     await new Promise((r) => setTimeout(r, 50));
     expect(left).toEqual([joined[0].viewerId]);

@@ -17,6 +17,23 @@ interface ClientSocketMeta {
   isAlive: boolean;
 }
 
+function buildIpv4FallbackCandidate(
+  candidate: RTCIceCandidateInit,
+  ipAddress: string | undefined
+): RTCIceCandidateInit | null {
+  if (!ipAddress || !candidate.candidate) return null;
+  const cleanIp = ipAddress.replace(/^::ffff:/, '');
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(cleanIp) || cleanIp === '0.0.0.0') {
+    return null;
+  }
+  const mdnsMatch = candidate.candidate.match(/([a-z0-9-]+\.local)(\s+\d+\s+typ\s+host\b)/i);
+  if (!mdnsMatch) return null;
+  return {
+    ...candidate,
+    candidate: candidate.candidate.replace(mdnsMatch[1], cleanIp),
+  };
+}
+
 export class SignalingServer {
   private wss: WebSocketServer | null = null;
   private viewerSockets = new Map<string, WebSocket>();
@@ -101,8 +118,9 @@ export class SignalingServer {
   }
 
   private isOriginAllowed(origin: string): boolean {
-    const allowed = this.getAllowedOrigins();
-    return allowed.includes(origin);
+    const normalized = origin.trim().toLowerCase();
+    const allowed = this.getAllowedOrigins().map((o) => o.toLowerCase());
+    return allowed.includes(normalized);
   }
 
   private handleMessage(ws: WebSocket, raw: string): void {
@@ -195,6 +213,19 @@ export class SignalingServer {
         ...msg,
         viewerId: meta.viewerId,
       });
+
+      // If browser obfuscated its LAN IP with an mDNS .local candidate and router/firewall blocks mDNS,
+      // also emit a direct IPv4 host candidate using the viewer's observed socket IP.
+      if (msg.type === 'ice-candidate') {
+        const fallback = buildIpv4FallbackCandidate(msg.candidate, meta.remoteAddress);
+        if (fallback) {
+          this.events.onViewerMessage({
+            type: 'ice-candidate',
+            viewerId: meta.viewerId,
+            candidate: fallback,
+          });
+        }
+      }
     }
   }
 

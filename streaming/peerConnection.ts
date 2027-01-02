@@ -8,15 +8,17 @@ export interface PeerCallbacks {
 }
 
 function preferScreenCodecs(transceiver: RTCRtpTransceiver): void {
-  if (
-    typeof RTCRtpReceiver === 'undefined' ||
-    typeof RTCRtpReceiver.getCapabilities !== 'function' ||
-    typeof transceiver.setCodecPreferences !== 'function'
-  ) {
+  if (typeof transceiver.setCodecPreferences !== 'function') {
     return;
   }
   try {
-    const capabilities = RTCRtpReceiver.getCapabilities('video');
+    const capabilities =
+      typeof RTCRtpSender !== 'undefined' && typeof RTCRtpSender.getCapabilities === 'function'
+        ? RTCRtpSender.getCapabilities('video')
+        : typeof RTCRtpReceiver !== 'undefined' &&
+            typeof RTCRtpReceiver.getCapabilities === 'function'
+          ? RTCRtpReceiver.getCapabilities('video')
+          : null;
     if (!capabilities?.codecs?.length) return;
 
     const score = (mimeType: string): number => {
@@ -37,10 +39,16 @@ function preferScreenCodecs(transceiver: RTCRtpTransceiver): void {
 }
 
 function injectStartBitrateHint(sdp: string, startKbps: number, minKbps: number): string {
-  return sdp.replace(/a=fmtp:(\d+) (.+)\r\n/g, (line, pt, params) => {
-    if (params.includes('x-google-start-bitrate')) return line;
-    return `a=fmtp:${pt} ${params};x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps}\r\n`;
-  });
+  const sections = sdp.split(/(?=m=)/);
+  return sections
+    .map((section) => {
+      if (!section.startsWith('m=video')) return section;
+      return section.replace(/a=fmtp:(\d+) (.+)\r\n/g, (line, pt, params) => {
+        if (params.includes('apt=') || params.includes('x-google-start-bitrate')) return line;
+        return `a=fmtp:${pt} ${params};x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps}\r\n`;
+      });
+    })
+    .join('');
 }
 
 /**

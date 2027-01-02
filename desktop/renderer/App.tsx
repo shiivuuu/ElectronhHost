@@ -44,16 +44,27 @@ export function App() {
     void window.desktopApi.setThemeIcon(theme);
   }, [theme]);
 
+  const syncSelectedInterface = useCallback((status: ConnectivityStatus) => {
+    setSelectedAddress((prev) => {
+      const stillValid = prev && status.interfaces.some((i) => i.address === prev);
+      if (stillValid) return prev;
+      if (status.selectedInterface) {
+        setMode((currentMode) =>
+          currentMode === 'direct-stream' ? currentMode : status.selectedInterface!.mode
+        );
+        return status.selectedInterface.address;
+      }
+      return '';
+    });
+  }, []);
+
   const refreshNetwork = useCallback(async () => {
     const status = await window.desktopApi.getInterfaces();
     setConnectivity(status);
-    if (!selectedAddress && status.selectedInterface) {
-      setSelectedAddress(status.selectedInterface.address);
-      setMode(status.selectedInterface.mode);
-    }
+    syncSelectedInterface(status);
     const online = await window.desktopApi.checkInternet();
     setInternetAvailable(online);
-  }, [selectedAddress]);
+  }, [syncSelectedInterface]);
 
   const refreshSources = useCallback(async () => {
     const list = await window.desktopApi.getCaptureSources();
@@ -73,9 +84,10 @@ export function App() {
 
     const unsubNet = window.desktopApi.onNetworkChanged((status) => {
       setConnectivity(status);
+      syncSelectedInterface(status);
     });
     return () => unsubNet();
-  }, [refreshNetwork, refreshSources]);
+  }, [refreshNetwork, refreshSources, syncSelectedInterface]);
 
   const handleStart = async () => {
       await streamer.startSharing({

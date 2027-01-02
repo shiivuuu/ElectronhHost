@@ -11,15 +11,19 @@ import type {
 } from '@shared/types';
 
 function isLocalLanHost(hostname: string): boolean {
-  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.local')) {
+  const clean = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (clean === 'localhost' || clean === '127.0.0.1' || clean === '::1' || clean.endsWith('.local')) {
     return true;
   }
-  if (hostname.startsWith('192.168.') || hostname.startsWith('10.') || hostname.startsWith('169.254.')) {
+  if (clean.startsWith('192.168.') || clean.startsWith('10.') || clean.startsWith('169.254.')) {
     return true;
   }
-  if (hostname.startsWith('172.')) {
-    const second = Number(hostname.split('.')[1]);
+  if (clean.startsWith('172.')) {
+    const second = Number(clean.split('.')[1]);
     return second >= 16 && second <= 31;
+  }
+  if (clean.startsWith('fe80:') || clean.startsWith('fc') || clean.startsWith('fd')) {
+    return true;
   }
   return false;
 }
