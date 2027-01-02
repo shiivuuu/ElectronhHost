@@ -166,6 +166,30 @@ export function App() {
     setTab('share');
   };
 
+  const handleSwitchToWifi = async () => {
+    await streamer.stopSharing();
+    handleModeChange('wifi');
+    const nextAddr = connectivity
+      ? pickInterfaceForMode(connectivity, 'wifi', selectedAddress)
+      : selectedAddress;
+    await streamer.startSharing({
+      sourceId: selectedSourceId,
+      interfaceAddress: nextAddr,
+      mode: 'wifi',
+      qualityProfile: initialQuality,
+      autoAdaptive: settings.autoAdaptiveQuality,
+      relayUrl: settings.relayUrl,
+      turnConfig: settings.turnUrl
+        ? {
+            urls: settings.turnUrl,
+            ...(settings.turnUsername ? { username: settings.turnUsername } : {}),
+            ...(settings.turnCredential ? { credential: settings.turnCredential } : {}),
+          }
+        : undefined,
+    });
+    setTab('share');
+  };
+
   const handleSwitchToHotspot = async () => {
     await streamer.stopSharing();
     handleModeChange('hotspot');
@@ -254,6 +278,7 @@ export function App() {
               className={`rail-btn ${tab === 'share' && mode !== 'hotspot' && mode !== 'direct-stream' ? 'active' : ''}`}
               title="Share Screen (Wi-Fi)"
               onClick={() => {
+                handleModeChange('wifi');
                 void refreshSources();
                 setTab('share');
               }}
@@ -273,7 +298,7 @@ export function App() {
               className={`rail-btn ${tab === 'share' && mode === 'direct-stream' ? 'active' : ''}`}
               title="Direct Stream (Internet)"
               onClick={() => {
-                setMode('direct-stream');
+                handleModeChange('direct-stream');
                 void refreshSources();
                 setTab('share');
               }}
@@ -484,6 +509,7 @@ export function App() {
               (streamer.session ? (
                 <ActiveSharingView
                   session={streamer.session}
+                  requestedMode={mode}
                   localStream={streamer.localStream}
                   viewers={streamer.viewers}
                   qualityProfile={streamer.qualityProfile}
@@ -508,6 +534,7 @@ export function App() {
                   onKickViewer={(id) => void streamer.kickViewer(id)}
                   firewallAllowed={firewallAllowed}
                   onAllowFirewall={() => void handleAllowFirewall()}
+                  onSwitchToWifi={() => void handleSwitchToWifi()}
                   onSwitchToHotspot={() => void handleSwitchToHotspot()}
                   onSwitchToDirectStream={() => void handleSwitchToDirectStream()}
                   onStop={() => void streamer.stopSharing()}

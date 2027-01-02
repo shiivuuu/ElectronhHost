@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Headphones, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { QUALITY_PROFILES } from '@shared/constants';
-import type { AudioSourceStatus, QualityProfileId, SessionInfo, ViewerInfo } from '@shared/types';
+import type {
+  AudioSourceStatus,
+  ConnectionMode,
+  QualityProfileId,
+  SessionInfo,
+  ViewerInfo,
+} from '@shared/types';
 
 interface ActiveSharingViewProps {
   session: SessionInfo;
+  requestedMode: ConnectionMode;
   localStream: MediaStream | null;
   viewers: ViewerInfo[];
   qualityProfile: QualityProfileId;
@@ -29,6 +36,7 @@ interface ActiveSharingViewProps {
   onKickViewer: (viewerId: string) => void;
   firewallAllowed: boolean | null;
   onAllowFirewall: () => void;
+  onSwitchToWifi: () => void;
   onSwitchToHotspot: () => void;
   onSwitchToDirectStream: () => void;
   onStop: () => void;
@@ -40,6 +48,7 @@ function formatPin(pin: string): string {
 
 export function ActiveSharingView({
   session,
+  requestedMode,
   localStream,
   viewers,
   qualityProfile,
@@ -64,6 +73,7 @@ export function ActiveSharingView({
   onKickViewer,
   firewallAllowed,
   onAllowFirewall,
+  onSwitchToWifi,
   onSwitchToHotspot,
   onSwitchToDirectStream,
   onStop,
@@ -119,6 +129,44 @@ export function ActiveSharingView({
           Stop Sharing
         </button>
       </div>
+
+      {requestedMode !== session.mode && (
+        <div className="alert-soft" style={{ marginBottom: 16 }}>
+          <strong>
+            This live session is still using{' '}
+            {session.mode === 'hotspot'
+              ? 'PC Hotspot'
+              : session.mode === 'direct-stream'
+                ? 'Direct Stream (Internet)'
+                : 'Same Wi-Fi'}
+            .
+          </strong>{' '}
+          Switch the active share to{' '}
+          <strong>
+            {requestedMode === 'hotspot'
+              ? 'PC Hotspot'
+              : requestedMode === 'direct-stream'
+                ? 'Direct Stream (Internet)'
+                : 'Same Wi-Fi'}
+          </strong>
+          ?
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={
+                requestedMode === 'direct-stream'
+                  ? onSwitchToDirectStream
+                  : requestedMode === 'hotspot'
+                    ? onSwitchToHotspot
+                    : onSwitchToWifi
+              }
+            >
+              Switch Session Now
+            </button>
+          </div>
+        </div>
+      )}
 
       {session.mode !== 'direct-stream' && viewers.length === 0 && firewallAllowed === false && (
         <div className="alert-soft" style={{ marginBottom: 16 }}>
